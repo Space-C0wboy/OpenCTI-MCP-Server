@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format is based on
   a fragment was not recognised and was sent. The document is now tokenised, and one that cannot be parsed is refused.
 - The HTTP transport, bound to loopback, now answers `421` to a foreign `Host` and `403` to a foreign `Origin`, so a web
   page can no longer reach it by DNS rebinding. Behind a proxy, set `FASTMCP_HTTP_ALLOWED_HOSTS` (see the README).
+- `graphql_query` replaces the values of secret-named fields (`pass`, `password`, `*token`, `*secret*`, `api_key`, ...)
+  with `[redacted]`. The typed tools already dropped connector queue passwords and tokens; the raw query returned them.
 
 ## [0.1.2] - 2026-11-05
 

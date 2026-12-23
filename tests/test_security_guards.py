@@ -95,6 +95,35 @@ async def test_read_only_still_sends_queries(api, query):
     assert api().sent == [query]
 
 
+async def test_raw_query_results_are_redacted(api, monkeypatch):
+    secrets = {
+        "pass": "s3cret",
+        "Password": "s3cret",
+        "api_token": "s3cret",
+        "plaintext_token": "s3cret",
+        "secretKey": "s3cret",
+        "access_key": "s3cret",
+        "authentication_value": "s3cret",
+    }
+    kept = {
+        "id": "1",
+        "user": "u",
+        "token_id": "t1",
+        "api_tokens": [{"id": "t1", "name": "ci"}],
+        "kill_chain_key": "k",
+        "passive": True,
+        "password": None,
+    }
+    response = {"data": {"connectors": [{"config": {"connection": {**secrets, **kept}}}]}}
+    monkeypatch.setattr(FakeApi, "response", response)
+    result = await _graphql("{ connectors { id } }")
+    text = result.content[0].text
+    assert "s3cret" not in text
+    connection = json.loads(text)["data"]["connectors"][0]["config"]["connection"]
+    assert {k: connection[k] for k in kept} == kept
+    assert {connection[k] for k in secrets} == {"[redacted]"}
+
+
 @pytest.fixture(scope="module")
 def http_port(tmp_path_factory):
     with socket.socket() as s:
