@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Read-only mode (the default) could be bypassed through `graphql_query`: a mutation behind a comment, a comma, a BOM or
+  a fragment was not recognised and was sent. The document is now tokenised, and one that cannot be parsed is refused.
+
 ## [0.1.2] - 2026-11-05
 
 ### Changed

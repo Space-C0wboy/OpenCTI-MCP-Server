@@ -8,12 +8,6 @@ from pycti import OpenCTIApiClient
 from .config import get_config
 
 _client: OpenCTIApiClient | None = None
-# Read-only guard for the raw graphql escape-hatch: matches a document whose first
-# operation keyword is `mutation`. This is intentionally a first-token check, not a
-# full parser — a multi-operation document is invalid GraphQL without an operationName
-# (which the graphql_query tool does not expose), and a least-privilege API token is the
-# primary write boundary. Do not rely on this as a complete mutation scanner.
-_MUTATION_RE = re.compile(r"^\s*mutation\b", re.IGNORECASE)
 
 
 def get_client() -> OpenCTIApiClient:
@@ -35,8 +29,55 @@ def reset_client_cache() -> None:
     _client = None
 
 
+# One pass over GraphQL's lexical tokens. Strings and comments have to be recognised together:
+# a "#" inside a string is not a comment, and a quote inside a comment is not a string. A comment
+# ends at LF *or* a lone CR (GraphQL spec, LineTerminator).
+_GRAPHQL_TOKEN = re.compile(
+    r'''
+      (?P<skip> [ \t\r\n,\ufeff]+
+              | \#[^\r\n]*
+              | """(?:\\"""|(?!\\?""").)*"""          # block string; \""" is its only escape
+              | "(?!"")(?:\\[^\r\n]|[^"\\\r\n])*"    # ordinary string, one line
+              | [0-9.+\-!$&:=@|]+ )
+    | (?P<open> [({\[] )
+    | (?P<close> [)}\]] )
+    | (?P<name> [A-Za-z_][A-Za-z0-9_]* )
+    ''',
+    re.VERBOSE | re.DOTALL,
+)
+
+
 def is_mutation_document(query: str) -> bool:
-    return bool(_MUTATION_RE.match(query or ""))
+    """Return True unless every definition in the GraphQL document is known not to be a mutation.
+
+    Read-only mode refuses such a document, so this fails closed: one that does not tokenise, has
+    unbalanced brackets, or holds an unknown kind of definition counts as a mutation too.
+    Every definition is checked, because fragments may precede the operation.
+
+    The Reliaquest-Greymatter-MCP-Server repo carries a copy of this scanner
+    (``greymatter_mcp/tools/_common.py``): fix both.
+    """
+    pos = depth = 0
+    at_definition = True  # the next top-level token starts a new definition
+    while pos < len(query):
+        token = _GRAPHQL_TOKEN.match(query, pos)
+        if token is None:
+            return True
+        pos = token.end()
+        if token["open"]:
+            depth += 1
+            at_definition = False  # "{" here is the anonymous query shorthand
+        elif token["close"]:
+            depth -= 1
+            if depth < 0:
+                return True
+            # Only a selection set's "}" ends a definition; variables and directives sit in "(...)".
+            at_definition = depth == 0 and token["close"] == "}"
+        elif token["name"] and depth == 0 and at_definition:
+            if token["name"] not in ("query", "subscription", "fragment"):
+                return True
+            at_definition = False
+    return depth != 0
 
 
 def run_raw_query(query: str, variables: dict[str, Any] | None = None) -> Any:

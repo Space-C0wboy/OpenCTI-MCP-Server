@@ -140,7 +140,7 @@ opencti-mcp --transport http --host 127.0.0.1 --port 8765
 
 ## Read-only mode
 
-`OPENCTI_READ_ONLY` defaults to `true`. In read-only mode, only list/get tools and `markings_list`/`markings_get` are registered — no `*_create`, `*_update`, or `*_delete` tool is available for any domain, and `graphql_query` raises an error if the query document contains a `mutation`. Set `OPENCTI_READ_ONLY=false` to register the write tools and allow `graphql_query` to run mutations.
+`OPENCTI_READ_ONLY` defaults to `true`. In read-only mode, only list/get tools and `markings_list`/`markings_get` are registered — no `*_create`, `*_update`, or `*_delete` tool is available for any domain, and `graphql_query` raises an error if the document contains a `mutation` or cannot be parsed. Set `OPENCTI_READ_ONLY=false` to register the write tools and allow `graphql_query` to run mutations.
 
 ## Editor integration
 

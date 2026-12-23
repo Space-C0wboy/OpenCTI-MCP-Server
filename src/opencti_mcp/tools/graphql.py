@@ -16,7 +16,8 @@ def _make_query_callable(*, read_only: bool) -> Callable:
     ) -> Any:
         if read_only and is_mutation_document(query):
             raise ValueError(
-                "Server is in read-only mode; GraphQL mutations are rejected. "
+                "Server is in read-only mode; GraphQL mutations, and documents that cannot be "
+                "parsed, are rejected. "
                 "Set OPENCTI_READ_ONLY=false to enable writes."
             )
         return run_raw_query(query, variables)
