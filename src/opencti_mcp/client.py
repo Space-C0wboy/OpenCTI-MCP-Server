@@ -2,13 +2,25 @@ from __future__ import annotations
 
 import inspect
 import re
+from collections.abc import Callable
 from typing import Any
 
+import requests
 from pycti import OpenCTIApiClient
 
 from .config import get_config
 
 _client: OpenCTIApiClient | None = None
+
+
+def _hide_token(token: str) -> Callable[..., None]:
+    """Blank our token in responses: an error may repeat it, and pycti raises and logs that text."""
+
+    def hook(response: requests.Response, **_: Any) -> None:
+        if token.encode() in response.content:
+            response._content = response.content.replace(token.encode(), b"[redacted]")
+
+    return hook
 
 
 def get_client() -> OpenCTIApiClient:
@@ -18,13 +30,18 @@ def get_client() -> OpenCTIApiClient:
         # pycti 6.1.4 rejects requests_timeout; pycti 7 has it.
         accepted = inspect.signature(OpenCTIApiClient).parameters
         timeout = {"requests_timeout": cfg.timeout} if "requests_timeout" in accepted else {}
-        _client = OpenCTIApiClient(
+        client = OpenCTIApiClient(
             cfg.url,
             cfg.token,
             ssl_verify=cfg.ssl_verify,
             log_level=cfg.log_level.lower(),
+            perform_health_check=False,  # done below, once the token is hidden
             **timeout,
         )
+        client.session.hooks["response"].append(_hide_token(cfg.token))
+        if not client.health_check():
+            raise ValueError("OpenCTI API is not reachable. Check OPENCTI_URL and OPENCTI_TOKEN.")
+        _client = client
     return _client
 
 

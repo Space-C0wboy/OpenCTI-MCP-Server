@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format is based on
   Name/value pairs such as `{name: "Authorization", value: ...}` are covered; secrets inside URLs or text are not.
 - Whitespace around `OPENCTI_TOKEN` is stripped. A trailing newline made the full token appear in the server's log.
   A token with a line break, control or non-ASCII character inside it is refused without being shown.
+- If OpenCTI, or a proxy in front of it, repeats the token in a response, it is replaced with `[redacted]` before it can
+  reach a tool result or the log.
 - Tools now carry `readOnlyHint` / `destructiveHint`, so a client can ask before a write, and the server instructions
   say that text inside results is untrusted.
 - `OPENCTI_READ_ONLY` and `OPENCTI_SSL_VERIFY` failed open: an empty or unrecognised value such as `enabled` turned writes

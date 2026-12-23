@@ -1,11 +1,13 @@
 """Security behaviour, reached the way a client reaches it: tool calls and a running HTTP server."""
 
 import http.client
+import http.server
 import json
 import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -293,3 +295,46 @@ def test_http_transport_refuses_foreign_host_and_origin(http_port, headers, stat
     connection.request("POST", "/mcp", json.dumps(body), {**accept, **headers})
     assert connection.getresponse().status == status
     connection.close()
+
+
+@pytest.fixture
+def echoing_server():
+    """An OpenCTI stand-in whose error repeats the Authorization header it was sent."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        healthy = True
+
+        def do_POST(self):
+            query = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            if self.healthy and "version" in query:
+                status, body = 200, b'{"data": {"about": {"version": "6.1.4"}}}'
+            else:
+                status, body = 400, f"bad header {self.headers['Authorization']}".encode()
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize("healthy", [True, False], ids=["tool call", "health check"])
+async def test_token_repeated_by_the_server_is_not_shown_or_logged(
+    api, monkeypatch, caplog, capfd, echoing_server, healthy
+):
+    echoing_server.RequestHandlerClass.healthy = healthy
+    monkeypatch.setattr(client_module, "OpenCTIApiClient", OpenCTIApiClient)
+    monkeypatch.setenv("OPENCTI_URL", f"http://127.0.0.1:{echoing_server.server_port}")
+    monkeypatch.setenv("OPENCTI_TOKEN", "s3cret-token")
+    result = await _graphql("{ a }")
+    assert result.is_error
+    shown = result.content[0].text + caplog.text + "".join(capfd.readouterr())
+    assert "bad header Bearer" in shown
+    assert "s3cret-token" not in shown
