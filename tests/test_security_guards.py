@@ -24,6 +24,8 @@ MUTATIONS = {
     "leading comment": "# x\nmutation { a }",
     "comment ended by a lone CR": "#\rmutation { a }",
     "leading comma": ",mutation { a }",
+    "comment ended by U+2028": "#x\u2028mutation { a }",
+    "comment ended by U+2029": "#x\u2029mutation { a }",
     "leading BOM": "\ufeffmutation { a }",
     "fragment first": "fragment F on T { x }\nmutation { a { ...F } }",
     "hash inside strings": 'fragment F on Q { x(q: "#a") }\nmutation { a(q: "#b") { ...F }\n}',
@@ -48,6 +50,7 @@ UNSCANNABLE = {
 }
 QUERIES = {
     "shorthand": "{ a }",
+    "leading BOM": "\ufeff{ a }",
     "operation named mutation": "query mutation { a }",
     "commented-out mutation": "# mutation { a }\nquery { a }",
     "keyword in a block string": f"query {{ a(q: {BLOCK}\n}} mutation {{\n{BLOCK}) }}",
