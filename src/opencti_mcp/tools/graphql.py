@@ -10,21 +10,40 @@ from pydantic import Field
 from ..client import is_mutation_document, run_raw_query
 from ._common import READ, WRITE
 
-# shortcut: matches field names only, so a GraphQL alias still gets a value through. This stops an
-# accidental leak; the API token's own permissions are what limit a deliberate one.
-_SECRET_KEY = re.compile(
-    r"^pass$|passw|passphrase|secret|credential|token$|authentication_?value|(api|access|private)_?key",
+# shortcut: matches names only, so a GraphQL alias, or a secret inside a URL or a JSON string, still
+# gets through. This stops an accidental leak; the API token's own permissions limit a deliberate one.
+# Threat data must stay visible: User-Account `credential`, X.509 `private_key_usage_period_*`.
+_SECRET_NAME = re.compile(
+    r"^pass$|passw(?!ord_policy)|passphrase|pwd|secret|credentials|token$|authorization|bearer|cookie"
+    r"|authentication[\W_]?value|(api|access|private|signing|encryption)[\W_]?key(?!_usage)",
     re.IGNORECASE,
 )
+_TOKEN_LIST = re.compile(r"tokens$", re.IGNORECASE)
+
+
+def _is_secret(name: str, value: Any) -> bool:
+    if _TOKEN_LIST.search(name):  # OpenCTI also lists token *objects* (id, name): those stay
+        return not isinstance(value, dict) and not (
+            isinstance(value, list) and any(isinstance(v, dict) for v in value)
+        )
+    return bool(_SECRET_NAME.search(name))
 
 
 def _redact(value: Any, secret: bool = False) -> Any:
-    """Blank every string stored under a secret-named key, at any depth."""
+    """Blank what is stored under a secret name, or in ``value`` beside a secret ``name``/``key``."""
     if isinstance(value, dict):
-        return {k: _redact(v, secret or bool(_SECRET_KEY.search(k))) for k, v in value.items()}
+        pair = any(
+            isinstance(n := value.get(k), str) and _is_secret(n, "") for k in ("name", "key")
+        )
+        return {
+            k: _redact(v, secret or _is_secret(k, v) or (pair and k == "value"))
+            for k, v in value.items()
+        }
     if isinstance(value, list):
         return [_redact(v, secret) for v in value]
-    return "[redacted]" if secret and isinstance(value, str) and value else value
+    # None, "" and true/false reveal nothing worth hiding.
+    keep = value is None or value == "" or isinstance(value, bool)
+    return "[redacted]" if secret and not keep else value
 
 
 def _make_query_callable(*, read_only: bool) -> Callable:
@@ -51,7 +70,9 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description=(
             "Run a raw GraphQL query against the OpenCTI API. Use for operations not "
             "covered by the typed domain tools. Mutations are rejected in read-only mode. "
-            "Values of secret-named fields (passwords, tokens, keys) come back as [redacted]."
+            "Values are replaced with [redacted] when their field name, or the name/key beside "
+            "them, looks like a secret (password, token, API key). Secrets inside URLs or other "
+            "text are not detected."
         ),
         annotations=READ if read_only else WRITE,
     )

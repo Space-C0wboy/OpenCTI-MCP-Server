@@ -127,6 +127,61 @@ async def test_raw_query_results_are_redacted(api, monkeypatch):
     assert {connection[k] for k in secrets} == {"[redacted]"}
 
 
+async def _redacted(monkeypatch, data):
+    monkeypatch.setattr(FakeApi, "response", {"data": data})
+    return json.loads((await _graphql("{ a }")).content[0].text)["data"]
+
+
+@pytest.mark.parametrize("label", ["name", "key"])
+@pytest.mark.parametrize(
+    "secret_name",
+    ["Authorization", "API_KEY", "X-Api-Key", "Set-Cookie", "bearer", "misp_token", "db pwd"],
+)
+async def test_value_next_to_a_secret_name_is_redacted(api, monkeypatch, label, secret_name):
+    data = {"config": [{label: secret_name, "value": "s3cret"}]}
+    assert await _redacted(monkeypatch, data) == {
+        "config": [{label: secret_name, "value": "[redacted]"}]
+    }
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["authorization", "bearer", "cookie", "db_pwd", "signing_key", "encryptionKey", "credentials"],
+)
+@pytest.mark.parametrize("value", ["s3cret", 1234, 1, 0.5, ["s3cret"], {"x": "s3cret"}])
+async def test_secret_named_field_is_redacted_whatever_its_type(api, monkeypatch, field, value):
+    assert "[redacted]" in json.dumps(await _redacted(monkeypatch, {field: value}))
+    assert "s3cret" not in json.dumps(await _redacted(monkeypatch, {field: value}))
+
+
+async def test_list_of_token_strings_is_redacted(api, monkeypatch):
+    assert await _redacted(monkeypatch, {"tokens": ["s3cret"]}) == {"tokens": ["[redacted]"]}
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(
+            {"entity_type": "User-Account", "credential": "leaked", "credential_last_changed": "d"},
+            id="user account credential",
+        ),
+        pytest.param(
+            {
+                "private_key_usage_period_not_before": "2026-01-01",
+                "private_key_usage_period_not_after": "2027-01-01",
+            },
+            id="x509 private key usage period",
+        ),
+        pytest.param({"entity_type": "Credential", "value": "leaked"}, id="credential observable"),
+        pytest.param({"config": [{"name": "url", "value": "https://x/"}]}, id="ordinary pair"),
+        pytest.param({"password_policy_min_length": 8, "has_password": True}, id="settings"),
+        pytest.param({"encryption_algorithm": "AES-256"}, id="encryption algorithm"),
+    ],
+)
+async def test_threat_data_and_settings_stay_visible(api, monkeypatch, data):
+    assert await _redacted(monkeypatch, data) == data
+
+
 async def test_token_is_stripped_before_it_reaches_a_header(api):
     # requests puts the whole Authorization value in its "invalid header" error, and pycti logs it.
     assert api().request_headers["Authorization"] == "Bearer test-token"

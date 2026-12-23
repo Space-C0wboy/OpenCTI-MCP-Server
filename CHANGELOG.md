@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format is based on
   page can no longer reach it by DNS rebinding. Behind a proxy, set `FASTMCP_HTTP_ALLOWED_HOSTS` (see the README).
 - `graphql_query` replaces the values of secret-named fields (`pass`, `password`, `*token`, `*secret*`, `api_key`, ...)
   with `[redacted]`. The typed tools already dropped connector queue passwords and tokens; the raw query returned them.
+  Name/value pairs such as `{name: "Authorization", value: ...}` are covered; secrets inside URLs or text are not.
 - Whitespace around `OPENCTI_TOKEN` is stripped. A trailing newline made the full token appear in the server's log.
   A token with a line break, control or non-ASCII character inside it is refused without being shown.
 - Tools now carry `readOnlyHint` / `destructiveHint`, so a client can ask before a write, and the server instructions
