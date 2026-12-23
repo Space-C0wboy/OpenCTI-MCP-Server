@@ -116,9 +116,9 @@ Configuration is read from environment variables, or from a `.env` file in the w
 | --- | :---: | --- | --- |
 | `OPENCTI_URL` | Yes | — | Base URL of your OpenCTI instance |
 | `OPENCTI_TOKEN` | Yes | — | OpenCTI API token |
-| `OPENCTI_READ_ONLY` | No | `true` | When `true`, hides all write tools and blocks mutations |
+| `OPENCTI_READ_ONLY` | No | `true` | When `true`, hides all write tools and blocks mutations. Accepts `1/true/yes/on` or `0/false/no/off`; anything else stops the server |
 | `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds. Only applies with a `pycti` that supports it (7.x); 6.x has no request timeout |
-| `OPENCTI_SSL_VERIFY` | No | `true` | Verify TLS certificates |
+| `OPENCTI_SSL_VERIFY` | No | `true` | Verify TLS certificates. Same accepted values |
 | `LOG_LEVEL` | No | `INFO` | Logging verbosity |
 | `MCP_HTTP_HOST` | No | `127.0.0.1` | Bind host when using `--transport http` |
 | `MCP_HTTP_PORT` | No | `8765` | Bind port when using `--transport http` |

@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on
 - Whitespace around `OPENCTI_TOKEN` is stripped. A trailing newline made the full token appear in the server's log.
 - Tools now carry `readOnlyHint` / `destructiveHint`, so a client can ask before a write, and the server instructions
   say that text inside results is untrusted.
+- `OPENCTI_READ_ONLY` and `OPENCTI_SSL_VERIFY` failed open: an empty or unrecognised value such as `enabled` turned writes
+  on, or certificate checks off. An empty value now means the default (`true`), and an unrecognised one is an error.
 
 ### Fixed
 - Every call failed with `unexpected keyword argument 'requests_timeout'` on pycti 6.x, the version the lockfile installs.
