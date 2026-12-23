@@ -58,7 +58,8 @@ def get_config(env_path: Path | None = None) -> Config:
         return _cache
     source = _read_env_file(env_path or _DEFAULT_ENV_PATH)
     url = _get(source, "OPENCTI_URL")
-    token = _get(source, "OPENCTI_TOKEN")
+    # A stray newline makes requests raise an error that quotes the whole Authorization header.
+    token = (_get(source, "OPENCTI_TOKEN") or "").strip()
     if not url or not token:
         missing = [k for k, v in (("OPENCTI_URL", url), ("OPENCTI_TOKEN", token)) if not v]
         raise ConfigError(f"Missing required config: {', '.join(missing)}")

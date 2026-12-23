@@ -124,6 +124,11 @@ async def test_raw_query_results_are_redacted(api, monkeypatch):
     assert {connection[k] for k in secrets} == {"[redacted]"}
 
 
+async def test_token_is_stripped_before_it_reaches_a_header(api):
+    # requests puts the whole Authorization value in its "invalid header" error, and pycti logs it.
+    assert api().token == "test-token"
+
+
 @pytest.fixture(scope="module")
 def http_port(tmp_path_factory):
     with socket.socket() as s:
