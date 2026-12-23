@@ -18,6 +18,8 @@ _SECRET_NAME = re.compile(
     r"|authentication[\W_]?value|(api|access|private|signing|encryption)[\W_]?key(?!_usage)",
     re.IGNORECASE,
 )
+# Only for the name in a name/value pair, where MISP_KEY or DB_CREDENTIAL is a setting, not a field.
+_SECRET_LABEL = re.compile(r"_(key|credential)$", re.IGNORECASE)
 _TOKEN_LIST = re.compile(r"tokens$", re.IGNORECASE)
 
 
@@ -33,10 +35,13 @@ def _redact(value: Any, secret: bool = False) -> Any:
     """Blank what is stored under a secret name, or in ``value`` beside a secret ``name``/``key``."""
     if isinstance(value, dict):
         pair = any(
-            isinstance(n := value.get(k), str) and _is_secret(n, "") for k in ("name", "key")
+            isinstance(n := value.get(k), str) and (_is_secret(n, "") or _SECRET_LABEL.search(n))
+            for k in ("name", "key")
         )
         return {
-            k: _redact(v, secret or _is_secret(k, v) or (pair and k == "value"))
+            k: _redact(
+                v, secret or _is_secret(k, v) or (pair and k == "value" and isinstance(v, str))
+            )
             for k, v in value.items()
         }
     if isinstance(value, list):

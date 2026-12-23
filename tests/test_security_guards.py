@@ -155,7 +155,17 @@ async def _redacted(monkeypatch, data):
 @pytest.mark.parametrize("label", ["name", "key"])
 @pytest.mark.parametrize(
     "secret_name",
-    ["Authorization", "API_KEY", "X-Api-Key", "Set-Cookie", "bearer", "misp_token", "db pwd"],
+    [
+        "MISP_KEY",
+        "DB_CREDENTIAL",
+        "Authorization",
+        "API_KEY",
+        "X-Api-Key",
+        "Set-Cookie",
+        "bearer",
+        "misp_token",
+        "db pwd",
+    ],
 )
 async def test_value_next_to_a_secret_name_is_redacted(api, monkeypatch, label, secret_name):
     data = {"config": [{label: secret_name, "value": "s3cret"}]}
@@ -166,7 +176,17 @@ async def test_value_next_to_a_secret_name_is_redacted(api, monkeypatch, label, 
 
 @pytest.mark.parametrize(
     "field",
-    ["authorization", "bearer", "cookie", "db_pwd", "signing_key", "encryptionKey", "credentials"],
+    [
+        "passphrase",
+        "private_key",
+        "authorization",
+        "bearer",
+        "cookie",
+        "db_pwd",
+        "signing_key",
+        "encryptionKey",
+        "credentials",
+    ],
 )
 @pytest.mark.parametrize("value", ["s3cret", 1234, 1, 0.5, ["s3cret"], {"x": "s3cret"}])
 async def test_secret_named_field_is_redacted_whatever_its_type(api, monkeypatch, field, value):
@@ -194,6 +214,8 @@ async def test_list_of_token_strings_is_redacted(api, monkeypatch):
         ),
         pytest.param({"entity_type": "Credential", "value": "leaked"}, id="credential observable"),
         pytest.param({"config": [{"name": "url", "value": "https://x/"}]}, id="ordinary pair"),
+        pytest.param({"metrics": [{"name": "stolen_credentials", "value": 3}]}, id="metric"),
+        pytest.param({"misp_key": "x"}, id="_key outside a pair"),
         pytest.param({"password_policy_min_length": 8, "has_password": True}, id="settings"),
         pytest.param({"encryption_algorithm": "AES-256"}, id="encryption algorithm"),
     ],
