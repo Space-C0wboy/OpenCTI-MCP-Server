@@ -40,6 +40,11 @@ UNSCANNABLE = {
     "unterminated block string": f"{{ a(q: {BLOCK}x) }}",
     "unbalanced braces": "{ a } }",
     "illegal character": "{ a ; b }",
+    "closing before opening": "{ a } } {",
+    "unclosed brace": "{ a",
+    "unclosed parenthesis": "{ a } query (",
+    "type extension": "extend type T { a }",
+    "schema definition": "schema { query: Q }",
 }
 QUERIES = {
     "shorthand": "{ a }",
