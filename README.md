@@ -117,7 +117,7 @@ Configuration is read from environment variables, or from a `.env` file in the w
 | `OPENCTI_URL` | Yes | — | Base URL of your OpenCTI instance |
 | `OPENCTI_TOKEN` | Yes | — | OpenCTI API token |
 | `OPENCTI_READ_ONLY` | No | `true` | When `true`, hides all write tools and blocks mutations. Accepts `1/true/yes/on` or `0/false/no/off`; anything else stops the server |
-| `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds. Only applies with a `pycti` that supports it (7.x); 6.x has no request timeout |
+| `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds. Only applies with a `pycti` that supports it, such as 7.x; the locked 6.1.4 has no request timeout |
 | `OPENCTI_SSL_VERIFY` | No | `true` | Verify TLS certificates. Same accepted values |
 | `LOG_LEVEL` | No | `INFO` | Logging verbosity |
 | `MCP_HTTP_HOST` | No | `127.0.0.1` | Bind host when using `--transport http` |
@@ -141,6 +141,12 @@ opencti-mcp --transport http --host 127.0.0.1 --port 8765
 Behind a reverse proxy or tunnel: when bound to `127.0.0.1` or `localhost`, the HTTP server answers `421` when the
 `Host` names another host (`403` for a foreign `Origin`). List the public hostname in `FASTMCP_HTTP_ALLOWED_HOSTS` as a
 JSON list, e.g. `FASTMCP_HTTP_ALLOWED_HOSTS='["mcp.example.com"]'`. The HTTP transport has no authentication of its own.
+
+A browser client also sends an `Origin`. If it gets `403`, list its origin, scheme included, in
+`FASTMCP_HTTP_ALLOWED_ORIGINS`, e.g. `FASTMCP_HTTP_ALLOWED_ORIGINS='["https://mcp.example.com"]'`. Behind a proxy that
+ends TLS this is needed even when the page and the server share a hostname. It does not replace the `Host` list.
+
+The check cannot be turned off: `FASTMCP_HTTP_HOST_ORIGIN_PROTECTION=false` is ignored. Use the two lists instead.
 
 ## Read-only mode
 

@@ -15,7 +15,7 @@ def get_client() -> OpenCTIApiClient:
     global _client
     if _client is None:
         cfg = get_config()
-        # pycti 6 has no requests_timeout and rejects it; pycti 7 has it.
+        # pycti 6.1.4 rejects requests_timeout; pycti 7 has it.
         accepted = inspect.signature(OpenCTIApiClient).parameters
         timeout = {"requests_timeout": cfg.timeout} if "requests_timeout" in accepted else {}
         _client = OpenCTIApiClient(

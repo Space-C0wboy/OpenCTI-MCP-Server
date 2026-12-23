@@ -22,8 +22,8 @@ All notable changes to this project are documented here. The format is based on
   on, or certificate checks off. An empty value now means the default (`true`), and an unrecognised one is an error.
 
 ### Fixed
-- Every call failed with `unexpected keyword argument 'requests_timeout'` on pycti 6.x, the version the lockfile installs.
-  The argument is now passed only when the installed pycti accepts it, so `OPENCTI_TIMEOUT` has no effect on 6.x.
+- Every call failed with `unexpected keyword argument 'requests_timeout'` on pycti 6.1.4, the version the lockfile installs.
+  The argument is now passed only when the installed pycti accepts it, so `OPENCTI_TIMEOUT` has no effect there.
 
 ## [0.1.2] - 2026-11-05
 
