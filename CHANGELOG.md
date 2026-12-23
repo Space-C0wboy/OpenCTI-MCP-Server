@@ -26,8 +26,10 @@ All notable changes to this project are documented here. The format is based on
   on, or certificate checks off. An empty value now means the default (`true`), and an unrecognised one is an error.
 
 ### Fixed
-- Every call failed with `unexpected keyword argument 'requests_timeout'` on pycti 6.1.4, the version the lockfile installs.
+- With pycti 6.1.4, the version the lockfile installs, every call failed with `unexpected keyword argument 'requests_timeout'`.
   The argument is now passed only when the installed pycti accepts it, so `OPENCTI_TIMEOUT` has no effect there.
+  `users_list`, `users_get`, `groups_list`, `groups_get` and `connectors_get` still fail on 6.1.4, which lacks those
+  methods; they need a newer pycti.
 
 ## [0.1.2] - 2026-11-05
 
