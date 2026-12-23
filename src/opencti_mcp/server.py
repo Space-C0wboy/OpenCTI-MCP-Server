@@ -4,6 +4,7 @@ import argparse
 import logging
 import sys
 
+import fastmcp
 from fastmcp import FastMCP
 
 from .config import get_config
@@ -44,6 +45,8 @@ def main(argv: list[str] | None = None) -> None:
             transport="http",
             host=args.host or cfg.http_host,
             port=args.port or cfg.http_port,
+            # Off by default before fastmcp 4.2.9. "auto" guards a loopback bind against DNS rebinding.
+            host_origin_protection=fastmcp.settings.http_host_origin_protection or "auto",
         )
     else:
         mcp.run(transport="stdio")

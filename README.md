@@ -138,6 +138,10 @@ HTTP transport:
 opencti-mcp --transport http --host 127.0.0.1 --port 8765
 ```
 
+Behind a reverse proxy or tunnel: when bound to `127.0.0.1` or `localhost`, the HTTP server answers `421` when the
+`Host` names another host (`403` for a foreign `Origin`). List the public hostname in `FASTMCP_HTTP_ALLOWED_HOSTS` as a
+JSON list, e.g. `FASTMCP_HTTP_ALLOWED_HOSTS='["mcp.example.com"]'`. The HTTP transport has no authentication of its own.
+
 ## Read-only mode
 
 `OPENCTI_READ_ONLY` defaults to `true`. In read-only mode, only list/get tools and `markings_list`/`markings_get` are registered — no `*_create`, `*_update`, or `*_delete` tool is available for any domain, and `graphql_query` raises an error if the document contains a `mutation` or cannot be parsed. Set `OPENCTI_READ_ONLY=false` to register the write tools and allow `graphql_query` to run mutations.

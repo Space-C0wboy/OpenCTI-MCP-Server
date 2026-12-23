@@ -1,5 +1,13 @@
 """Security behaviour, reached the way a client reaches it: tool calls and a running HTTP server."""
 
+import http.client
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
 import pytest
 from fastmcp import Client
 
@@ -85,3 +93,61 @@ async def test_read_only_still_sends_queries(api, query):
     result = await _graphql(query)
     assert not result.is_error
     assert api().sent == [query]
+
+
+@pytest.fixture(scope="module")
+def http_port(tmp_path_factory):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {**os.environ, "OPENCTI_URL": "http://127.0.0.1:9/", "OPENCTI_TOKEN": "test-token"}
+    server = subprocess.Popen(
+        [sys.executable, "-m", "opencti_mcp.server", "--transport", "http", "--port", str(port)],
+        env=env,
+        cwd=tmp_path_factory.mktemp("http"),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                assert server.poll() is None and time.monotonic() < deadline, "server did not start"
+                time.sleep(0.2)
+        yield port
+    finally:
+        server.terminate()
+        server.wait()
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({}, 200),
+        ({"Host": "attacker.example"}, 421),
+        ({"Origin": "http://attacker.example"}, 403),
+    ],
+)
+def test_http_transport_refuses_foreign_host_and_origin(http_port, headers, status):
+    # DNS rebinding: a web page can point its own hostname at 127.0.0.1 and call the tools.
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "t", "version": "1"},
+        },
+    }
+    accept = {
+        "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+    }
+    connection = http.client.HTTPConnection("127.0.0.1", http_port, timeout=30)
+    connection.request("POST", "/mcp", json.dumps(body), {**accept, **headers})
+    assert connection.getresponse().status == status
+    connection.close()
