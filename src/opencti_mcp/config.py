@@ -63,11 +63,14 @@ def get_config(env_path: Path | None = None) -> Config:
         return _cache
     source = _read_env_file(env_path or _DEFAULT_ENV_PATH)
     url = _get(source, "OPENCTI_URL")
-    # A stray newline makes requests raise an error that quotes the whole Authorization header.
+    # An invalid header value makes requests raise an error that quotes the whole Authorization
+    # header, and pycti logs it. Strip the ends here; refuse anything left inside, below.
     token = (_get(source, "OPENCTI_TOKEN") or "").strip()
     if not url or not token:
         missing = [k for k, v in (("OPENCTI_URL", url), ("OPENCTI_TOKEN", token)) if not v]
         raise ConfigError(f"Missing required config: {', '.join(missing)}")
+    if not (token.isascii() and token.isprintable()):
+        raise ConfigError("OPENCTI_TOKEN contains a line break, control or non-ASCII character")
     _cache = Config(
         url=url.rstrip("/") + "/",
         token=token,

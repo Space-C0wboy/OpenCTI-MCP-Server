@@ -14,6 +14,7 @@ from pycti import OpenCTIApiClient
 
 from opencti_mcp import client as client_module
 from opencti_mcp import config
+from opencti_mcp.errors import ConfigError
 from opencti_mcp.server import build_server
 
 BLOCK = '"""'
@@ -129,6 +130,14 @@ async def test_raw_query_results_are_redacted(api, monkeypatch):
 async def test_token_is_stripped_before_it_reaches_a_header(api):
     # requests puts the whole Authorization value in its "invalid header" error, and pycti logs it.
     assert api().request_headers["Authorization"] == "Bearer test-token"
+
+
+@pytest.mark.parametrize("token", ["s3cret\nrest", "s3cret\x07", "s3cret\u00e9", "\ufeffs3cret"])
+async def test_token_that_cannot_be_a_header_is_refused_unseen(api, monkeypatch, caplog, token):
+    monkeypatch.setenv("OPENCTI_TOKEN", token)
+    with pytest.raises(ConfigError, match="OPENCTI_TOKEN") as error:
+        build_server()
+    assert "s3cret" not in str(error.value) + caplog.text
 
 
 async def test_clients_can_tell_reads_from_writes(api, monkeypatch):
