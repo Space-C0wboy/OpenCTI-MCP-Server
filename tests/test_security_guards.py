@@ -129,6 +129,30 @@ async def test_token_is_stripped_before_it_reaches_a_header(api):
     assert api().token == "test-token"
 
 
+async def test_clients_can_tell_reads_from_writes(api, monkeypatch):
+    async with Client(build_server()) as client:
+        assert all(
+            t.annotations and t.annotations.read_only_hint for t in await client.list_tools()
+        )
+    monkeypatch.setenv("OPENCTI_READ_ONLY", "false")
+    config.reset_config_cache()
+    async with Client(build_server()) as client:
+        tools = {t.name: t.annotations for t in await client.list_tools()}
+    assert all(tools.values())
+    writes = {n for n, a in tools.items() if not a.read_only_hint}
+    assert all(tools[n].destructive_hint for n in writes)
+    assert writes == {
+        n
+        for n in tools
+        if n.endswith(("_create", "_update", "_delete"))
+        or n in ("graphql_query", "stix_import_bundle", "entity_ask_enrichment")
+    }
+
+
+async def test_instructions_say_returned_text_is_untrusted(api):
+    assert "untrusted" in build_server().instructions
+
+
 @pytest.fixture(scope="module")
 def http_port(tmp_path_factory):
     with socket.socket() as s:

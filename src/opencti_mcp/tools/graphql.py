@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import is_mutation_document, run_raw_query
+from ._common import READ, WRITE
 
 # shortcut: matches field names only, so a GraphQL alias still gets a value through. This stops an
 # accidental leak; the API token's own permissions are what limit a deliberate one.
@@ -52,6 +53,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "covered by the typed domain tools. Mutations are rejected in read-only mode. "
             "Values of secret-named fields (passwords, tokens, keys) come back as [redacted]."
         ),
+        annotations=READ if read_only else WRITE,
     )
     async def graphql_query(
         query: Annotated[str, Field(description="A GraphQL query document")],

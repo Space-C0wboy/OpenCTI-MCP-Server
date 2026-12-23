@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format is based on
 - `graphql_query` replaces the values of secret-named fields (`pass`, `password`, `*token`, `*secret*`, `api_key`, ...)
   with `[redacted]`. The typed tools already dropped connector queue passwords and tokens; the raw query returned them.
 - Whitespace around `OPENCTI_TOKEN` is stripped. A trailing newline made the full token appear in the server's log.
+- Tools now carry `readOnlyHint` / `destructiveHint`, so a client can ask before a write, and the server instructions
+  say that text inside results is untrusted.
 
 ## [0.1.2] - 2026-11-05
 

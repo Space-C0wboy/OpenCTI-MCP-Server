@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import register_delete, register_reads, register_update
+from ._common import WRITE, register_delete, register_reads, register_update
 
 _HELPER = lambda c: c.tool
 _NAME = "tools"
@@ -20,7 +20,11 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     if read_only:
         return
 
-    @mcp.tool(name="tools_create", description="Create a tool (software used by actors).")
+    @mcp.tool(
+        name="tools_create",
+        description="Create a tool (software used by actors).",
+        annotations=WRITE,
+    )
     async def _create(
         name: Annotated[str, Field(description="Tool name")],
         description: Annotated[str | None, Field(description="Description")] = None,

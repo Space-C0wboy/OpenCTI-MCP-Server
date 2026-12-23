@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import slim_result
+from ._common import READ, slim_result
 
 
 def register(mcp: FastMCP, *, read_only: bool) -> None:
@@ -16,6 +16,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "Search across all STIX object types in OpenCTI at once. Use when the entity "
             "type is unknown; optionally restrict with `types`."
         ),
+        annotations=READ,
     )
     async def _search_all(
         query: Annotated[str, Field(description="Full-text search string")],

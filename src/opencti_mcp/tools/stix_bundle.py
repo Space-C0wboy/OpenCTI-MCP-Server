@@ -7,13 +7,14 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import _SIZE_LIMIT
+from ._common import _SIZE_LIMIT, READ, WRITE
 
 
 def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="stix_export_entity",
         description="Export a single entity as a STIX 2 bundle/object.",
+        annotations=READ,
     )
     async def _stix_export_entity(
         entity_type: Annotated[
@@ -35,6 +36,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "If the resulting bundle would exceed the response size limit, returns a "
             "small note (with object_count) instead of the oversized bundle."
         ),
+        annotations=READ,
     )
     async def _stix_export_list(
         entity_type: Annotated[
@@ -76,6 +78,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "Import a STIX 2 bundle into OpenCTI. This CREATES/updates data in OpenCTI: "
             "a bulk write that can add or modify many entities and relationships."
         ),
+        annotations=WRITE,
     )
     async def _stix_import_bundle(
         bundle_json: Annotated[str, Field(description="A STIX bundle as a JSON string")],

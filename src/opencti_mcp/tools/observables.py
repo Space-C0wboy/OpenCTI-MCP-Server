@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import register_delete, register_reads, register_update, slim_result
+from ._common import READ, WRITE, register_delete, register_reads, register_update, slim_result
 
 _HELPER = lambda c: c.stix_cyber_observable
 _NAME = "observables"
@@ -21,6 +21,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="observables_by_value",
         description="Look up STIX cyber observables by exact value (e.g. an IP address, domain, URL, or file hash).",
+        annotations=READ,
     )
     async def _by_value(
         value: Annotated[
@@ -55,6 +56,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "additional_hashes to attach extra file hashes (e.g. 'SHA-1:...', "
             "'MD5:...') alongside the primary hash on a file observable."
         ),
+        annotations=WRITE,
     )
     async def _create(
         observable_key: Annotated[

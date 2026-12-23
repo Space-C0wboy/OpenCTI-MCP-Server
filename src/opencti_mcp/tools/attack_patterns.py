@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import register_delete, register_reads, register_update
+from ._common import WRITE, register_delete, register_reads, register_update
 
 _HELPER = lambda c: c.attack_pattern
 _NAME = "attack_patterns"
@@ -20,7 +20,11 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     if read_only:
         return
 
-    @mcp.tool(name="attack_patterns_create", description="Create an attack pattern (TTP).")
+    @mcp.tool(
+        name="attack_patterns_create",
+        description="Create an attack pattern (TTP).",
+        annotations=WRITE,
+    )
     async def _create(
         name: Annotated[str, Field(description="Attack pattern name")],
         description: Annotated[str | None, Field(description="Description")] = None,

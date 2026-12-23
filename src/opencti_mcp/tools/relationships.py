@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import register_delete, register_reads, register_update, slim_result
+from ._common import READ, WRITE, register_delete, register_reads, register_update, slim_result
 
 _HELPER = lambda c: c.stix_core_relationship
 _NAME = "relationships"
@@ -21,6 +21,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="relationships_for_entity",
         description="List relationships touching a given entity (as either source or target) — answers 'what is related to X'.",
+        annotations=READ,
     )
     async def _for_entity(
         entity_id: Annotated[
@@ -50,6 +51,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="relationships_create",
         description="Create a STIX core relationship between two entities.",
+        annotations=WRITE,
     )
     async def _create(
         from_id: Annotated[str, Field(description="Source entity id")],
