@@ -13,7 +13,7 @@ def test_get_client_is_cached(monkeypatch):
     calls = []
 
     class FakeApi:
-        def __init__(self, url, token, ssl_verify=True, **kw):
+        def __init__(self, url, token, log_level="info", ssl_verify=False):
             calls.append((url, token, ssl_verify))
 
     monkeypatch.setattr(client, "OpenCTIApiClient", FakeApi)
@@ -26,6 +26,18 @@ def test_get_client_is_cached(monkeypatch):
     c2 = client.get_client()
     assert c1 is c2
     assert len(calls) == 1
+
+
+def test_timeout_is_passed_when_pycti_accepts_it(monkeypatch):
+    class NewerApi:
+        def __init__(self, url, token, log_level="info", ssl_verify=False, requests_timeout=300):
+            self.requests_timeout = requests_timeout
+
+    client.reset_client_cache()
+    monkeypatch.setattr(client, "OpenCTIApiClient", NewerApi)
+    monkeypatch.setattr(client, "get_config", client_config_stub)
+    assert client.get_client().requests_timeout == 30
+    client.reset_client_cache()
 
 
 def client_config_stub():

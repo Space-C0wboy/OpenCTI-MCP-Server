@@ -10,6 +10,7 @@ import time
 
 import pytest
 from fastmcp import Client
+from pycti import OpenCTIApiClient
 
 from opencti_mcp import client as client_module
 from opencti_mcp import config
@@ -48,16 +49,16 @@ QUERIES = {
 }
 
 
-class FakeApi:
-    """Stands in for pycti's client at the constructor, so everything of ours still runs."""
+class FakeApi(OpenCTIApiClient):
+    """The installed pycti client, real constructor included, that sends nothing."""
 
     response = {"data": {"a": 1}}
+    sent: list = []
 
-    def __init__(self, url, token, **kwargs):
-        self.token = token
-        self.sent = []
+    def health_check(self):
+        return True
 
-    def query(self, query, variables=None):
+    def query(self, query, variables=None, **kwargs):
         self.sent.append(query)
         return self.response
 
@@ -68,6 +69,7 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENCTI_URL", "https://cti.example.com/")
     monkeypatch.setenv("OPENCTI_TOKEN", "test-token\n")
     monkeypatch.setenv("OPENCTI_READ_ONLY", "true")
+    monkeypatch.setattr(FakeApi, "sent", [])
     monkeypatch.setattr(client_module, "OpenCTIApiClient", FakeApi)
     config.reset_config_cache()
     client_module.reset_client_cache()
@@ -126,7 +128,7 @@ async def test_raw_query_results_are_redacted(api, monkeypatch):
 
 async def test_token_is_stripped_before_it_reaches_a_header(api):
     # requests puts the whole Authorization value in its "invalid header" error, and pycti logs it.
-    assert api().token == "test-token"
+    assert api().request_headers["Authorization"] == "Bearer test-token"
 
 
 async def test_clients_can_tell_reads_from_writes(api, monkeypatch):

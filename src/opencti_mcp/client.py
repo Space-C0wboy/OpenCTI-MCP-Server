@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import re
 from typing import Any
 
@@ -14,12 +15,15 @@ def get_client() -> OpenCTIApiClient:
     global _client
     if _client is None:
         cfg = get_config()
+        # pycti 6 has no requests_timeout and rejects it; pycti 7 has it.
+        accepted = inspect.signature(OpenCTIApiClient).parameters
+        timeout = {"requests_timeout": cfg.timeout} if "requests_timeout" in accepted else {}
         _client = OpenCTIApiClient(
             cfg.url,
             cfg.token,
             ssl_verify=cfg.ssl_verify,
             log_level=cfg.log_level.lower(),
-            requests_timeout=cfg.timeout,
+            **timeout,
         )
     return _client
 

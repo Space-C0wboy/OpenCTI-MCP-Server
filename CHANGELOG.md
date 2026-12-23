@@ -17,6 +17,10 @@ All notable changes to this project are documented here. The format is based on
 - Tools now carry `readOnlyHint` / `destructiveHint`, so a client can ask before a write, and the server instructions
   say that text inside results is untrusted.
 
+### Fixed
+- Every call failed with `unexpected keyword argument 'requests_timeout'` on pycti 6.x, the version the lockfile installs.
+  The argument is now passed only when the installed pycti accepts it, so `OPENCTI_TIMEOUT` has no effect on 6.x.
+
 ## [0.1.2] - 2026-11-05
 
 ### Changed
