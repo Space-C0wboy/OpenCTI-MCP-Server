@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
+### Fixed
+- A fresh install on Python 3.11 or later picked pycti 6.1.4, because the newest fastmcp conflicts with every newer pycti
+  and `pycti>=6.0` let the installer go back that far. That client sends its requests to `//graphql`, so every tool could
+  report the OpenCTI API as unreachable. The requirement is now `pycti>=6.8.16`, the first version with a request timeout,
+  and a fresh install gets pycti 7. With a pin on an older pycti,
+  `uvx` silently falls back to an older opencti-mcp; see the README.
+
+### Changed
+- The lockfile moves from pycti 6.1.4 to 7.261223.0 and requests 2.31.0 to 2.34.2. pycti 7 needs opentelemetry-api 1.35,
+  so that moves back from 1.45.2.
+
 ## [0.2.0] - 2026-12-24
 
 ### Security

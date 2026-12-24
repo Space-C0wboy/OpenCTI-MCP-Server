@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opencti-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "MCP server exposing the OpenCTI threat-intelligence platform to AI assistants."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,7 +26,7 @@ classifiers = [
 ]
 dependencies = [
     "fastmcp>=4.1.5,<5",
-    "pycti>=6.0",
+    "pycti>=6.8.16",
     "pydantic>=2.0",
     "python-dotenv>=1.0",
 ]
