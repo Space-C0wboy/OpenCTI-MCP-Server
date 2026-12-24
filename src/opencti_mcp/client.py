@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import inspect
+import json
+import logging
 import re
-from collections.abc import Callable
 from typing import Any
 
 import requests
@@ -13,14 +14,40 @@ from .config import get_config
 _client: OpenCTIApiClient | None = None
 
 
-def _hide_token(token: str) -> Callable[..., None]:
-    """Blank our token in responses: an error may repeat it, and pycti raises and logs that text."""
+def _without(value: Any, secret: str) -> Any:
+    if isinstance(value, str):
+        return value.replace(secret, "[redacted]")
+    if isinstance(value, list):
+        return [_without(v, secret) for v in value]
+    if isinstance(value, dict):
+        return {_without(k, secret): _without(v, secret) for k, v in value.items()}
+    return value
 
-    def hook(response: requests.Response, **_: Any) -> None:
-        if token.encode() in response.content:
-            response._content = response.content.replace(token.encode(), b"[redacted]")
 
-    return hook
+def _hide_token(session: requests.Session, token: str) -> None:
+    """Blank our token in replies and network errors: pycti raises and logs their text."""
+    # urllib3's warning about a malformed header quotes the reply. pycti's constructor resets the level.
+    logging.getLogger("urllib3").setLevel(logging.ERROR)
+    original_send = session.send
+
+    def send(request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        try:
+            response = original_send(request, **kwargs)
+        except Exception as e:
+            # from None: a chained traceback would log the original text
+            raise requests.RequestException(_without(str(e), token)) from None
+        if request.method == "POST":  # GraphQL; a GET downloads a file, which stays as it is
+            # Decoded first, so an escaped or UTF-16 copy of the token is found too.
+            try:
+                body = response.json()
+            except ValueError:
+                body = response.text
+            if (clean := _without(body, token)) != body:
+                text = clean if isinstance(clean, str) else json.dumps(clean)
+                response._content, response.encoding = text.encode(), "utf-8"
+        return response
+
+    session.send = send
 
 
 def get_client() -> OpenCTIApiClient:
@@ -38,7 +65,7 @@ def get_client() -> OpenCTIApiClient:
             perform_health_check=False,  # done below, once the token is hidden
             **timeout,
         )
-        client.session.hooks["response"].append(_hide_token(cfg.token))
+        _hide_token(client.session, cfg.token)
         if not client.health_check():
             raise ValueError("OpenCTI API is not reachable. Check OPENCTI_URL and OPENCTI_TOKEN.")
         _client = client

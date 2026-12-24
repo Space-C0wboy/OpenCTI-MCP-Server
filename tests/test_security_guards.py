@@ -5,6 +5,7 @@ import http.server
 import json
 import os
 import socket
+import socketserver
 import subprocess
 import sys
 import threading
@@ -381,3 +382,69 @@ async def test_token_repeated_by_the_server_is_not_shown_or_logged(
     shown = result.content[0].text + caplog.text + "".join(capfd.readouterr())
     assert "bad header Bearer" in shown
     assert "s3cret-token" not in shown
+
+
+def _http(body, status="400 Bad", header="X: y"):
+    head = f"HTTP/1.1 {status}\r\n{header}\r\nContent-Length: {len(body)}\r\n\r\n"
+    return head.encode() + body
+
+
+ESCAPED_TOKEN = "".join(f"\\u{ord(c):04x}" for c in "s3cret/token")
+
+
+@pytest.mark.parametrize("healthy", [True, False], ids=["tool call", "health check"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(b"BAD s3cret/token\r\n\r\n", id="status line"),
+        pytest.param(
+            b"HTTP/1.1 400 Bad\r\nTransfer-Encoding: chunked\r\n\r\ns3cret/token\r\n",
+            id="chunk size",
+        ),
+        pytest.param(_http(b"", "302 Found", "Location: foo://h/s3cret/token"), id="redirect"),
+        pytest.param(_http(b"bad", header="s3cret/token"), id="header line"),
+        pytest.param(
+            _http(
+                "bad s3cret/token".encode("utf-16"),
+                header="Content-Type: text/plain; charset=utf-16",
+            ),
+            id="UTF-16 text",
+        ),
+        pytest.param(
+            _http(f'{{"data": {{"a": "{ESCAPED_TOKEN}"}}}}'.encode(), "200 OK"), id="escaped JSON"
+        ),
+        pytest.param(_http(b'{"data": {"a": ["s3cret\\/token"]}}', "200 OK"), id="escaped slash"),
+        pytest.param(
+            _http('{"data": {"s3cret/token": 1}}'.encode("utf-16"), "200 OK"), id="UTF-16 JSON key"
+        ),
+    ],
+)
+async def test_token_is_hidden_in_malformed_and_encoded_replies(
+    api, monkeypatch, caplog, capfd, reply, healthy
+):
+    class Handler(socketserver.BaseRequestHandler):
+        def handle(self):
+            request = b""
+            while b'"variables"' not in request:
+                request += self.request.recv(65536)
+            ok = healthy and b"version" in request
+            self.request.sendall(_http(b'{"data": {}}', "200 OK") if ok else reply)
+
+    with socketserver.TCPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        monkeypatch.setattr(client_module, "OpenCTIApiClient", OpenCTIApiClient)
+        monkeypatch.setenv("OPENCTI_URL", f"http://127.0.0.1:{server.server_address[1]}")
+        monkeypatch.setenv("OPENCTI_TOKEN", "s3cret/token")
+        result = await _graphql("{ a }")
+        server.shutdown()
+    shown = str(result.content) + str(result.structured_content) + caplog.text
+    assert "s3cret" not in shown + "".join(capfd.readouterr())
+
+
+async def test_downloaded_file_is_left_as_it_is(api):
+    session = client_module.requests.Session()
+    reply = client_module.requests.Response()
+    reply.status_code, reply._content = 200, b"\x00 test-token"
+    session.send = lambda request, **kwargs: reply
+    client_module._hide_token(session, "test-token")
+    assert session.get("http://cti.example.com/f").content == b"\x00 test-token"
