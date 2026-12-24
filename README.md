@@ -42,9 +42,9 @@ Every `*_list` tool also accepts `order_by` (a field name, e.g. `"created_at"`) 
 
 ### Cross-cutting read tools
 
-- `search_all(query, types?, first?)` — full-text search across all STIX object types at once, optionally restricted to specific `types`.
-- `relationships_for_entity(entity_id, relationship_type?, first?)` — lists relationships touching an entity as either source or target, e.g. "what is related to X".
-- `observables_by_value(value, first?)` — exact-value lookup for an observable (IP, domain, URL, hash, etc.) without knowing its id.
+- `search_all(query, types?, first?, after?)` — full-text search across all STIX object types at once, optionally restricted to specific `types`.
+- `relationships_for_entity(entity_id, relationship_type?, first?, after?)` — lists relationships touching an entity as either source or target, e.g. "what is related to X".
+- `observables_by_value(value, first?, after?)` — exact-value lookup for an observable (IP, domain, URL, hash, etc.) without knowing its id.
 
 ### Platform & operations
 

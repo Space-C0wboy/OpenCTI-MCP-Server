@@ -160,12 +160,15 @@ def test_slim_result_size_backstop_truncates_oversized_entities(monkeypatch):
     monkeypatch.setattr("opencti_mcp.tools._common._SIZE_LIMIT", 2000)
     result = {
         "entities": [{"id": str(i), "blob": "x" * 500} for i in range(10)],
-        "pagination": {"globalCount": 10},
+        "pagination": {"globalCount": 10, "endCursor": "after-row-9", "hasNextPage": False},
     }
     slimmed = slim_result(result)
-    assert len(slimmed["entities"]) < 10
-    assert "_note" in slimmed
-    assert slimmed["pagination"] == {"globalCount": 10}
+    # halved twice, 10 -> 5 -> 2: the note counts against the original 10
+    assert [e["id"] for e in slimmed["entities"]] == ["0", "1"]
+    assert "(8 more omitted)" in slimmed["_note"]
+    assert "first=2 " in slimmed["_note"]
+    # the original cursor would skip the 8 omitted rows
+    assert slimmed["pagination"] == {"globalCount": 10, "hasNextPage": True}
 
 
 def test_slim_result_small_result_unchanged_no_note():

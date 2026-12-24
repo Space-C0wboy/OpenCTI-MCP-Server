@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format is based on
   unreachable. The server no longer adds a slash to the end of `OPENCTI_URL`.
 - `observables_by_value` never found a file by its hash, so a known hash looked unknown. It now also matches MD5, SHA-1,
   SHA-256 and SHA-512 hashes.
+- When a list was cut for size, its `endCursor` pointed past the omitted rows, so paging skipped them, and the note
+  undercounted them. A cut list now has no `endCursor`, reports `hasNextPage` as true, and its note says how to get the
+  rest. `search_all`, `relationships_for_entity` and `observables_by_value` now accept `after`.
 
 ## [0.2.2] - 2026-12-24
 

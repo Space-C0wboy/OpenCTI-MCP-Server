@@ -36,6 +36,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             ),
         ],
         first: Annotated[int, Field(description="Max results (1-500)", ge=1, le=500)] = 25,
+        after: Annotated[str | None, Field(description="Pagination cursor")] = None,
     ) -> Any:
         return slim_result(
             get_client().stix_cyber_observable.list(
@@ -45,6 +46,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
                     "filterGroups": [],
                 },
                 first=first,
+                after=after,
                 withPagination=True,
             )
         )

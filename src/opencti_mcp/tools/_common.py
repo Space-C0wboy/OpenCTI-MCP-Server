@@ -59,15 +59,19 @@ def slim_result(result):
     if isinstance(result, dict) and isinstance(result.get("entities"), list):
         slimmed = {**result, "entities": [_slim_entity(e) for e in result["entities"]]}
         entities = slimmed["entities"]
+        total = len(entities)
         while len(entities) > 1 and len(json.dumps(slimmed, default=str)) > _SIZE_LIMIT:
-            keep = max(1, len(entities) // 2)
-            dropped = len(entities) - keep
+            keep = len(entities) // 2
             entities = entities[:keep]
+            # endCursor points past the omitted rows, so following it would skip them
+            pagination = {k: v for k, v in result.get("pagination", {}).items() if k != "endCursor"}
             slimmed = {
                 **slimmed,
                 "entities": entities,
-                "_note": f"Result truncated to {keep} entities ({dropped} more omitted) to fit size limits; "
-                f"narrow your query or use pagination/first for the rest.",
+                "pagination": {**pagination, "hasNextPage": True},
+                "_note": f"Result truncated to {keep} entities ({total - keep} more omitted) to fit size "
+                f"limits, so there is no endCursor. For the rest, repeat this call with first={keep} "
+                f"(same `after`, if any), then pass the endCursor it returns as `after`; or narrow your query.",
             }
         return slimmed
     if isinstance(result, list):

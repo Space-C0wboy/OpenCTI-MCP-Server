@@ -25,9 +25,10 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             Field(description="Optional STIX types to restrict to, e.g. ['Malware', 'Indicator']"),
         ] = [],
         first: Annotated[int, Field(description="Max results (1-500)", ge=1, le=500)] = 25,
+        after: Annotated[str | None, Field(description="Pagination cursor")] = None,
     ) -> Any:
         return slim_result(
             get_client().stix_core_object.list(
-                search=query, types=types or None, first=first, withPagination=True
+                search=query, types=types or None, first=first, after=after, withPagination=True
             )
         )
