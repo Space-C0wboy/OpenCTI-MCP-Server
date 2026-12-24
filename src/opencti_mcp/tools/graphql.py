@@ -59,7 +59,8 @@ def _make_query_callable(*, read_only: bool) -> Callable:
         if read_only and is_mutation_document(query):
             raise ValueError(
                 "Server is in read-only mode; GraphQL mutations, and documents that cannot be "
-                "parsed, are rejected. "
+                "parsed, are rejected. So are block strings (triple quotes): pass the text as a "
+                "variable or in an ordinary string. "
                 "Set OPENCTI_READ_ONLY=false to enable writes."
             )
         return _redact(run_raw_query(query, variables))
@@ -74,7 +75,8 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         name="graphql_query",
         description=(
             "Run a raw GraphQL query against the OpenCTI API. Use for operations not "
-            "covered by the typed domain tools. Mutations are rejected in read-only mode. "
+            "covered by the typed domain tools. Mutations and block strings (triple quotes) are "
+            "rejected in read-only mode. "
             "Values are replaced with [redacted] when their field name, or the name/key beside "
             "them, looks like a secret (password, token, API key). Secrets inside URLs or other "
             "text are not detected."

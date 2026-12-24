@@ -150,7 +150,7 @@ The check cannot be turned off: `FASTMCP_HTTP_HOST_ORIGIN_PROTECTION=false` is i
 
 ## Read-only mode
 
-`OPENCTI_READ_ONLY` defaults to `true`. In read-only mode, only list/get tools and `markings_list`/`markings_get` are registered — no `*_create`, `*_update`, or `*_delete` tool is available for any domain, and `graphql_query` raises an error if the document contains a `mutation` or cannot be parsed. Set `OPENCTI_READ_ONLY=false` to register the write tools and allow `graphql_query` to run mutations.
+`OPENCTI_READ_ONLY` defaults to `true`. In read-only mode, only list/get tools and `markings_list`/`markings_get` are registered — no `*_create`, `*_update`, or `*_delete` tool is available for any domain, and `graphql_query` raises an error if the document contains a `mutation` or a block string (`"""`), or cannot be parsed. Pass longer text as a variable or in an ordinary string. Set `OPENCTI_READ_ONLY=false` to register the write tools and allow `graphql_query` to run mutations.
 
 ## Editor integration
 

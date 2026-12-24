@@ -10,7 +10,8 @@ All notable changes to this project are documented here. The format is based on
 - Read-only mode (the default) could be bypassed through `graphql_query`: a mutation behind a comment, a comma, a BOM or
   a fragment was not recognised and was sent. The document is now tokenised, and one that cannot be parsed is refused.
   The same goes for a comment containing U+2028 or U+2029, which some older GraphQL servers treat as a line end,
-  and for a string with an invalid escape, a `\u{...}` escape or a raw control character.
+  and for a string with an invalid escape, a `\u{...}` escape or a raw control character. Read-only mode also refuses
+  block strings (`"""`), because servers disagree about where one ends: use a variable or an ordinary string.
 - The HTTP transport, bound to loopback, now answers `421` to a foreign `Host` and `403` to a foreign `Origin`, so a web
   page can no longer reach it by DNS rebinding. Behind a proxy, set `FASTMCP_HTTP_ALLOWED_HOSTS` (see the README).
 - `graphql_query` replaces the values of secret-named fields (`pass`, `password`, `*token`, `*secret*`, `api_key`, ...)
