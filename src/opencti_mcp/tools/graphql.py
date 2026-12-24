@@ -19,7 +19,7 @@ _SECRET_NAME = re.compile(
     re.IGNORECASE,
 )
 # Only for the name in a name/value pair, where MISP_KEY or DB_CREDENTIAL is a setting, not a field.
-_SECRET_LABEL = re.compile(r"(?<!registry)(?<!primary)_(key|credential)$", re.IGNORECASE)
+_SECRET_LABEL = re.compile(r"(?<!^registry)(?<!^primary)_key$|_credential$", re.IGNORECASE)
 # {name: "stolen_credentials", value: 3} is a metric. "pass" is not a plural.
 _COUNT_LABEL = re.compile(r"[^s]s$|(?<!ac)count$|^total", re.IGNORECASE)
 _TOKEN_LIST = re.compile(r"tokens$", re.IGNORECASE)

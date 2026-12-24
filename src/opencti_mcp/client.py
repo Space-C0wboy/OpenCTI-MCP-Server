@@ -36,8 +36,12 @@ def _hide_token(session: requests.Session, token: str) -> None:
         except Exception as e:
             # from None: a chained traceback would log the original text
             raise requests.RequestException(_without(str(e), token)) from None
-        if request.method == "POST":  # GraphQL; a GET downloads a file, which stays as it is
-            # Decoded first, so an escaped or UTF-16 copy of the token is found too.
+        # A GET downloads a file, which stays as it is unless the download failed.
+        if request.method == "POST" or not response.ok:
+            # The plain copy first: a wrongly guessed encoding or a repeated JSON key would hide it.
+            if token.encode() in response.content:
+                response._content = response.content.replace(token.encode(), b"[redacted]")
+            # Then decoded, so an escaped or UTF-16 copy of the token is found too.
             try:
                 body = response.json()
             except ValueError:

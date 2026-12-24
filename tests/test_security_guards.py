@@ -159,6 +159,9 @@ async def _redacted(monkeypatch, data):
     [
         "MISP_KEY",
         "DB_CREDENTIAL",
+        "AZURE_COSMOS_PRIMARY_KEY",
+        "DOCKER_REGISTRY_KEY",
+        "registry_credential",
         "Authorization",
         "API_KEY",
         "X-Api-Key",
@@ -441,10 +444,13 @@ async def test_token_is_hidden_in_malformed_and_encoded_replies(
     assert "s3cret" not in shown + "".join(capfd.readouterr())
 
 
-async def test_downloaded_file_is_left_as_it_is(api):
+@pytest.mark.parametrize(
+    ("status", "shown"), [(200, b"\x00 test-token"), (401, b"\x00 [redacted]")]
+)
+async def test_only_a_failed_download_is_cleaned(api, status, shown):
     session = client_module.requests.Session()
     reply = client_module.requests.Response()
-    reply.status_code, reply._content = 200, b"\x00 test-token"
+    reply.status_code, reply._content = status, b"\x00 test-token"
     session.send = lambda request, **kwargs: reply
     client_module._hide_token(session, "test-token")
-    assert session.get("http://cti.example.com/f").content == b"\x00 test-token"
+    assert session.get("http://cti.example.com/f").content == shown
