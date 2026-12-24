@@ -175,6 +175,24 @@ async def test_value_next_to_a_secret_name_is_redacted(api, monkeypatch, label, 
 
 
 @pytest.mark.parametrize(
+    "pair",
+    [
+        {"key": "password", "value": ["s3cret"]},
+        {"key": "api_token", "value": {"v": "s3cret"}},
+        {"name": "MISP_KEY", "value": ["s3cret"]},
+        {"name": "credentials", "value": ["s3cret"]},
+        {"name": "password", "value": 73519},
+        {"name": "pass", "value": 73519},
+        {"name": "account_password", "value": 73519},
+    ],
+)
+async def test_value_next_to_a_secret_name_is_redacted_whatever_its_type(api, monkeypatch, pair):
+    shown = json.dumps(await _redacted(monkeypatch, pair))
+    assert "[redacted]" in shown
+    assert "s3cret" not in shown and "73519" not in shown
+
+
+@pytest.mark.parametrize(
     "field",
     [
         "passphrase",
@@ -215,7 +233,10 @@ async def test_list_of_token_strings_is_redacted(api, monkeypatch):
         pytest.param({"entity_type": "Credential", "value": "leaked"}, id="credential observable"),
         pytest.param({"config": [{"name": "url", "value": "https://x/"}]}, id="ordinary pair"),
         pytest.param({"metrics": [{"name": "stolen_credentials", "value": 3}]}, id="metric"),
+        pytest.param({"name": "password_count", "value": 3}, id="count"),
         pytest.param({"misp_key": "x"}, id="_key outside a pair"),
+        pytest.param({"name": "registry_key", "value": "HKLM"}, id="registry key"),
+        pytest.param({"name": "primary_key", "value": "id"}, id="primary key"),
         pytest.param({"password_policy_min_length": 8, "has_password": True}, id="settings"),
         pytest.param({"encryption_algorithm": "AES-256"}, id="encryption algorithm"),
     ],
