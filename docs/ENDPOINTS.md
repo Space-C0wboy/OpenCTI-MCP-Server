@@ -22,7 +22,7 @@ Every `*_list` tool also accepts `order_by`/`descending`, which map to the `orde
 | --- | --- | --- |
 | `observables_list` | `stix_cyber_observable.list` | read |
 | `observables_get` | `stix_cyber_observable.read` | read |
-| `observables_by_value` | `stix_cyber_observable.list` (filtered by `value`) | read |
+| `observables_by_value` | `stix_cyber_observable.list` (filtered by `value` or a file hash) | read |
 | `observables_create` | `stix_cyber_observable.create` | write |
 | `observables_update` | `stix_cyber_observable.update_field` | write |
 | `observables_delete` | `stix_cyber_observable.delete` | write |

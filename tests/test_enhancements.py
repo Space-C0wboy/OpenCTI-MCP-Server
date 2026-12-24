@@ -90,7 +90,20 @@ async def test_observables_by_value_registered_read_only(monkeypatch):
     assert helper.calls["list"] == {
         "filters": {
             "mode": "and",
-            "filters": [{"key": "value", "values": ["1.2.3.4"], "operator": "eq"}],
+            "filters": [
+                {
+                    # files have no `value`, so a hash is only found through the hashes.* keys
+                    "key": [
+                        "value",
+                        "hashes.MD5",
+                        "hashes.SHA-1",
+                        "hashes.SHA-256",
+                        "hashes.SHA-512",
+                    ],
+                    "values": ["1.2.3.4"],
+                    "operator": "eq",
+                }
+            ],
             "filterGroups": [],
         },
         "first": 25,

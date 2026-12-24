@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format is based on
 ### Fixed
 - With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as
   unreachable. The server no longer adds a slash to the end of `OPENCTI_URL`.
+- `observables_by_value` never found a file by its hash, so a known hash looked unknown. It now also matches MD5, SHA-1,
+  SHA-256 and SHA-512 hashes.
 
 ## [0.2.2] - 2026-12-24
 

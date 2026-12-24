@@ -11,6 +11,8 @@ from ._common import READ, WRITE, register_delete, register_reads, register_upda
 _HELPER = lambda c: c.stix_cyber_observable
 _NAME = "observables"
 _LABEL = "observable"
+# Files have no `value`: OpenCTI stores their hashes under these keys. One filter with several keys matches any of them.
+_VALUE_KEYS = ["value", "hashes.MD5", "hashes.SHA-1", "hashes.SHA-256", "hashes.SHA-512"]
 
 
 def register(mcp: FastMCP, *, read_only: bool) -> None:
@@ -20,7 +22,10 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
 
     @mcp.tool(
         name="observables_by_value",
-        description="Look up STIX cyber observables by exact value (e.g. an IP address, domain, URL, or file hash).",
+        description=(
+            "Look up STIX cyber observables by exact value (e.g. an IP address, domain, URL, or "
+            "file hash: MD5, SHA-1, SHA-256 or SHA-512)."
+        ),
         annotations=READ,
     )
     async def _by_value(
@@ -36,7 +41,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             get_client().stix_cyber_observable.list(
                 filters={
                     "mode": "and",
-                    "filters": [{"key": "value", "values": [value], "operator": "eq"}],
+                    "filters": [{"key": _VALUE_KEYS, "values": [value], "operator": "eq"}],
                     "filterGroups": [],
                 },
                 first=first,
