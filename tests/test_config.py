@@ -40,6 +40,30 @@ def test_os_env_overrides_file(tmp_path, monkeypatch):
     assert cfg.token == "envtok"
 
 
+@pytest.mark.parametrize("name", ["OPENCTI_READ_ONLY", "OPENCTI_SSL_VERIFY"])
+@pytest.mark.parametrize("value", ["enabled", "y", "ture", "None", "2"])
+def test_unrecognised_switch_is_refused(tmp_path, monkeypatch, name, value):
+    monkeypatch.setenv("OPENCTI_URL", "https://x/")
+    monkeypatch.setenv("OPENCTI_TOKEN", "t")
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ConfigError, match=name):
+        config.get_config(env_path=tmp_path / ".env")
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("", True), (" ", True), ("1", True), ("YES", True), ("on", True), ("True ", True)]
+    + [("0", False), ("no", False), ("Off", False), ("false", False)],
+)
+def test_switch_values(tmp_path, monkeypatch, value, expected):
+    monkeypatch.setenv("OPENCTI_URL", "https://x/")
+    monkeypatch.setenv("OPENCTI_TOKEN", "t")
+    monkeypatch.setenv("OPENCTI_READ_ONLY", value)
+    monkeypatch.setenv("OPENCTI_SSL_VERIFY", value)
+    cfg = config.get_config(env_path=tmp_path / ".env")
+    assert (cfg.read_only, cfg.ssl_verify) == (expected, expected)
+
+
 def test_missing_required_raises(tmp_path, monkeypatch):
     env = tmp_path / ".env"
     env.write_text('"OPENCTI_URL": "https://x/"\n')  # no token

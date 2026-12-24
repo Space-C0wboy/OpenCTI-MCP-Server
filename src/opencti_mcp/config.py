@@ -10,6 +10,7 @@ from dotenv import dotenv_values
 from .errors import ConfigError
 
 _TRUTHY = {"1", "true", "yes", "on"}
+_FALSY = {"0", "false", "no", "off"}
 _DEFAULT_ENV_PATH = Path(".env")
 
 _cache: Config | None = None
@@ -46,10 +47,14 @@ def _get(source: dict[str, str], key: str) -> str | None:
     return os.environ.get(key, source.get(key))
 
 
-def _as_bool(value: str | None, default: bool) -> bool:
-    if value is None:
+def _as_bool(source: dict[str, str], key: str, default: bool) -> bool:
+    value = (_get(source, key) or "").strip().lower()
+    if not value:
         return default
-    return value.strip().lower() in _TRUTHY
+    # Guessing would fail open: both switches that use this are protections.
+    if value not in _TRUTHY | _FALSY:
+        raise ConfigError(f"{key} must be one of 1/true/yes/on or 0/false/no/off")
+    return value in _TRUTHY
 
 
 def get_config(env_path: Path | None = None) -> Config:
@@ -58,16 +63,20 @@ def get_config(env_path: Path | None = None) -> Config:
         return _cache
     source = _read_env_file(env_path or _DEFAULT_ENV_PATH)
     url = _get(source, "OPENCTI_URL")
-    token = _get(source, "OPENCTI_TOKEN")
+    # An invalid header value makes requests raise an error that quotes the whole Authorization
+    # header, and pycti logs it. Strip the ends here; refuse anything left inside, below.
+    token = (_get(source, "OPENCTI_TOKEN") or "").strip()
     if not url or not token:
         missing = [k for k, v in (("OPENCTI_URL", url), ("OPENCTI_TOKEN", token)) if not v]
         raise ConfigError(f"Missing required config: {', '.join(missing)}")
+    if not (token.isascii() and token.isprintable()):
+        raise ConfigError("OPENCTI_TOKEN contains a line break, control or non-ASCII character")
     _cache = Config(
         url=url.rstrip("/") + "/",
         token=token,
-        read_only=_as_bool(_get(source, "OPENCTI_READ_ONLY"), True),
+        read_only=_as_bool(source, "OPENCTI_READ_ONLY", True),
         timeout=int(_get(source, "OPENCTI_TIMEOUT") or 30),
-        ssl_verify=_as_bool(_get(source, "OPENCTI_SSL_VERIFY"), True),
+        ssl_verify=_as_bool(source, "OPENCTI_SSL_VERIFY", True),
         log_level=(_get(source, "LOG_LEVEL") or "INFO").upper(),
         http_host=_get(source, "MCP_HTTP_HOST") or "127.0.0.1",
         http_port=int(_get(source, "MCP_HTTP_PORT") or 8765),

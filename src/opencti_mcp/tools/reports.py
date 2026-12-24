@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import register_delete, register_reads, register_update
+from ._common import WRITE, register_delete, register_reads, register_update
 
 _HELPER = lambda c: c.report
 _NAME = "reports"
@@ -20,7 +20,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     if read_only:
         return
 
-    @mcp.tool(name="reports_create", description="Create a report in OpenCTI.")
+    @mcp.tool(name="reports_create", description="Create a report in OpenCTI.", annotations=WRITE)
     async def _create(
         name: Annotated[str, Field(description="Report name")],
         published: Annotated[str, Field(description="ISO-8601 published date")],

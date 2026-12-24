@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Read-only mode (the default) could be bypassed through `graphql_query`: a mutation behind a comment, a comma, a BOM or
+  a fragment was not recognised and was sent. The document is now tokenised, and one that cannot be parsed is refused.
+  The same goes for a comment containing U+2028 or U+2029, which some older GraphQL servers treat as a line end,
+  and for a string with an invalid escape, a `\u{...}` escape or a raw control character. Read-only mode also refuses
+  block strings (`"""`), because servers disagree about where one ends: use a variable or an ordinary string.
+- The HTTP transport, bound to loopback, now answers `421` to a foreign `Host` and `403` to a foreign `Origin`, so a web
+  page can no longer reach it by DNS rebinding. Behind a proxy, set `FASTMCP_HTTP_ALLOWED_HOSTS` (see the README).
+- `graphql_query` replaces the values of secret-named fields (`pass`, `password`, `*token`, `*secret*`, `api_key`, ...)
+  with `[redacted]`. The typed tools already dropped connector queue passwords and tokens; the raw query returned them.
+  Name/value pairs such as `{name: "Authorization", value: ...}` are covered; secrets inside URLs or text are not.
+- Whitespace around `OPENCTI_TOKEN` is stripped. A trailing newline made the full token appear in the server's log.
+  A token with a line break, control or non-ASCII character inside it is refused without being shown.
+- If OpenCTI, or a proxy in front of it, repeats the token in a response, it is replaced with `[redacted]` before it can
+  reach a tool result or the log. That covers escaped and UTF-16 replies and the text of a network error.
+- Tools now carry `readOnlyHint` / `destructiveHint`, so a client can ask before a write, and the server instructions
+  say that text inside results is untrusted.
+- `OPENCTI_READ_ONLY` and `OPENCTI_SSL_VERIFY` failed open: an empty or unrecognised value such as `enabled` turned writes
+  on, or certificate checks off. An empty value now means the default (`true`), and an unrecognised one is an error.
+
+### Fixed
+- With pycti 6.1.4, the version the lockfile installs, every call failed with `unexpected keyword argument 'requests_timeout'`.
+  The argument is now passed only when the installed pycti accepts it, so `OPENCTI_TIMEOUT` has no effect there.
+  `users_list`, `users_get`, `groups_list`, `groups_get` and `connectors_get` still fail on 6.1.4, which lacks those
+  methods; they need a newer pycti.
+
 ## [0.1.2] - 2026-11-05
 
 ### Changed

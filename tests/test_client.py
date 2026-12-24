@@ -1,4 +1,13 @@
+import requests
+
 from opencti_mcp import client
+
+
+class StubApi:
+    session = requests.Session()
+
+    def health_check(self):
+        return True
 
 
 def test_is_mutation_document_detects_mutation():
@@ -12,8 +21,10 @@ def test_get_client_is_cached(monkeypatch):
     client.reset_client_cache()
     calls = []
 
-    class FakeApi:
-        def __init__(self, url, token, ssl_verify=True, **kw):
+    class FakeApi(StubApi):
+        def __init__(
+            self, url, token, log_level="info", ssl_verify=False, perform_health_check=True
+        ):
             calls.append((url, token, ssl_verify))
 
     monkeypatch.setattr(client, "OpenCTIApiClient", FakeApi)
@@ -26,6 +37,26 @@ def test_get_client_is_cached(monkeypatch):
     c2 = client.get_client()
     assert c1 is c2
     assert len(calls) == 1
+
+
+def test_timeout_is_passed_when_pycti_accepts_it(monkeypatch):
+    class NewerApi(StubApi):
+        def __init__(
+            self,
+            url,
+            token,
+            log_level="info",
+            ssl_verify=False,
+            perform_health_check=True,
+            requests_timeout=300,
+        ):
+            self.requests_timeout = requests_timeout
+
+    client.reset_client_cache()
+    monkeypatch.setattr(client, "OpenCTIApiClient", NewerApi)
+    monkeypatch.setattr(client, "get_config", client_config_stub)
+    assert client.get_client().requests_timeout == 30
+    client.reset_client_cache()
 
 
 def client_config_stub():

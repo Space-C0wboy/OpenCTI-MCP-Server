@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from ..client import get_client
-from ._common import register_delete, register_reads
+from ._common import WRITE, register_delete, register_reads
 
 _HELPER = lambda c: c.identity
 _NAME = "identities"
@@ -29,6 +29,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="identities_create",
         description="Create an identity (organization, individual, system, or sector).",
+        annotations=WRITE,
     )
     async def _create(
         name: Annotated[str, Field(description="Identity name")],
