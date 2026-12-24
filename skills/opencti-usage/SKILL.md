@@ -53,7 +53,9 @@ graph or adding/editing nodes and edges in it.
   `<name>_create`.
 - Link two existing entities → `relationships_create(from_id, to_id,
   relationship_type, confidence)`.
-- Bulk-load a STIX bundle from an external source → `stix_import_bundle`.
+- Bulk-load a STIX bundle from an external source → `stix_import_bundle`. It refuses
+  a bundle that carries an `opencti_operation` (delete, merge, share, ...): report
+  that to the user, do not strip the field and retry.
 - Trigger enrichment on an entity → `entity_ask_enrichment(entity_id,
   connector_id)`.
 - Anything not covered by a typed tool (e.g. attaching objects to a case,

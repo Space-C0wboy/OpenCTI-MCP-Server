@@ -228,6 +228,35 @@ async def test_stix_import_bundle_invokes_helper_and_returns_summary(monkeypatch
     }
 
 
+_OPENCTI_EXTENSION = "extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "carrier",
+    [
+        {"opencti_operation": "delete"},
+        {"extensions": {_OPENCTI_EXTENSION: {"opencti_operation": "delete"}}},
+    ],
+)
+async def test_stix_import_bundle_refuses_operations_before_sending_anything(monkeypatch, carrier):
+    api = OpenCTIApiClient("http://cti.example.com", "s3cret-token", perform_health_check=False)
+    sent = []
+
+    def send(request, **kwargs):
+        sent.append(request.body)
+        response = requests.Response()
+        response.status_code, response._content = 200, b'{"data": {}}'
+        return response
+
+    api.session.send = send
+    good = {"type": "malware", "id": "malware--00000000-0000-4000-8000-000000000000", "name": "x"}
+    bad = {"type": "user", "id": "user--00000000-0000-4000-8000-000000000001", **carrier}
+    with pytest.raises(ValueError, match="Nothing was imported.*user--"):
+        await _import(monkeypatch, api, [good, bad])
+    assert sent == []
+
+
 @pytest.mark.asyncio
 async def test_stix_import_bundle_separates_rejected_and_unknown(monkeypatch):
     result = await _import(

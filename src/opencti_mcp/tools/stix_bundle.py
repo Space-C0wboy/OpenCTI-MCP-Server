@@ -14,6 +14,25 @@ _MAX_LISTED = 100  # rejected or unknown objects named in one result
 _MAX_REASON = 500  # characters
 
 
+def _refuse_operations(objects: list[dict]) -> None:
+    """pycti obeys `opencti_operation` (delete, merge, share, send_email, ...) instead of importing."""
+    found = [
+        str(item.get("id"))[:100]
+        for item in objects
+        if any(
+            "opencti_operation" in part
+            for part in (item, *(item.get("extensions") or {}).values())
+            if part is not None
+        )
+    ]
+    if found:
+        raise ValueError(
+            f"Nothing was imported: {len(found)} object(s) carry an `opencti_operation`, which would "
+            "make OpenCTI delete, merge, share or otherwise act on data instead of importing it. "
+            f"First: {', '.join(found[:5])}"
+        )
+
+
 def _import_bundle(stix2: Any, bundle_json: str, update: bool) -> dict[str, Any]:
     """Import a bundle and report what became of each object.
 
@@ -22,6 +41,7 @@ def _import_bundle(stix2: Any, bundle_json: str, update: bool) -> dict[str, Any]
     import_item raises the reason, and set_in_cache is given the object's id once OpenCTI has
     returned the stored object.
     """
+    _refuse_operations(json.loads(bundle_json).get("objects", []))
     stix2 = copy.copy(stix2)
     import_item, set_in_cache = stix2.import_item, stix2.set_in_cache
     errors: dict[str, str] = {}
@@ -143,6 +163,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description=(
             "Import a STIX 2 bundle into OpenCTI. This CREATES/updates data in OpenCTI: "
             "a bulk write that can add or modify many entities and relationships. "
+            "A bundle with an `opencti_operation` on any object is refused whole. "
             "It succeeded only if `complete` is true. Otherwise `rejected` names the objects that "
             "failed, with the reason, and `unknown` those whose outcome pycti does not report."
         ),

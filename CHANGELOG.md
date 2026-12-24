@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Security
+- `stix_import_bundle` obeyed an `opencti_operation` in the bundle, so a hostile bundle could delete, merge or share data
+  or send email with the token's rights. A bundle in which any object carries that field, at top level or in an
+  extension, is now refused before anything is imported.
+
 ### Fixed
 - With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as
   unreachable. The server no longer adds a slash to the end of `OPENCTI_URL`.
