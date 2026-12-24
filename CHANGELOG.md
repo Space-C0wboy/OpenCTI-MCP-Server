@@ -28,6 +28,8 @@ All notable changes to this project are documented here. The format is based on
   key was not `File.hashes.<ALGO>`. The description is now kept, and any other key with `additional_hashes` is an error.
 - One slow OpenCTI reply, or a bundle import waiting to retry, froze the server for every client. Tools now run in worker
   threads, so other calls carry on. Bundle imports still run one at a time.
+- The README command for pinning `pycti` named no opencti-mcp version, so for many pins `uvx` silently installed 0.1.1,
+  without the security fixes, until the releases before 0.2.1 were yanked from PyPI. It now asks for `opencti-mcp>=0.2.1`.
 
 ## [0.2.2] - 2026-12-24
 
