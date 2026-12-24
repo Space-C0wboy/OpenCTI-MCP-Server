@@ -72,7 +72,7 @@ def get_config(env_path: Path | None = None) -> Config:
     if not (token.isascii() and token.isprintable()):
         raise ConfigError("OPENCTI_TOKEN contains a line break, control or non-ASCII character")
     _cache = Config(
-        url=url.rstrip("/") + "/",
+        url=url.rstrip("/"),  # some pycti versions append "/graphql" as is
         token=token,
         read_only=_as_bool(source, "OPENCTI_READ_ONLY", True),
         timeout=int(_get(source, "OPENCTI_TIMEOUT") or 30),

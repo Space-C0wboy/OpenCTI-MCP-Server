@@ -17,7 +17,7 @@ def test_parses_json_style_env_file(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENCTI_URL", raising=False)
     monkeypatch.delenv("OPENCTI_TOKEN", raising=False)
     cfg = config.get_config(env_path=env)
-    assert cfg.url == "https://cti.example.com/"
+    assert cfg.url == "https://cti.example.com"  # a slash here makes older pycti post to //graphql
     assert cfg.token == "abc123"
     assert cfg.read_only is True  # default
 
@@ -28,7 +28,7 @@ def test_parses_standard_dotenv_file(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENCTI_URL", raising=False)
     monkeypatch.delenv("OPENCTI_TOKEN", raising=False)
     cfg = config.get_config(env_path=env)
-    assert cfg.url == "https://x/"
+    assert cfg.url == "https://x"
     assert cfg.read_only is False
 
 

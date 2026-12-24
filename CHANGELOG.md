@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as
+  unreachable. The server no longer adds a slash to the end of `OPENCTI_URL`.
+
 ## [0.2.2] - 2026-12-24
 
 ### Fixed
