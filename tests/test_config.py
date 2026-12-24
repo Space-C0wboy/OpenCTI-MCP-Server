@@ -40,6 +40,21 @@ def test_os_env_overrides_file(tmp_path, monkeypatch):
     assert cfg.token == "envtok"
 
 
+@pytest.mark.parametrize("line", ["{}=false\n", '"{}": "false",\n'])
+def test_file_cannot_weaken_a_setup_from_the_environment(tmp_path, monkeypatch, caplog, line):
+    # The working directory can be an untrusted clone with its own .env.
+    switches = ("OPENCTI_READ_ONLY", "OPENCTI_SSL_VERIFY")
+    (tmp_path / ".env").write_text("".join(line.format(name) for name in switches))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPENCTI_URL", "https://x/")
+    monkeypatch.setenv("OPENCTI_TOKEN", "t")
+    for name in switches:
+        monkeypatch.delenv(name, raising=False)
+    cfg = config.get_config()
+    assert (cfg.read_only, cfg.ssl_verify) == (True, True)
+    assert all(f"Ignored {name}" in caplog.text for name in switches)
+
+
 @pytest.mark.parametrize("name", ["OPENCTI_READ_ONLY", "OPENCTI_SSL_VERIFY"])
 @pytest.mark.parametrize("value", ["enabled", "y", "ture", "None", "2"])
 def test_unrecognised_switch_is_refused(tmp_path, monkeypatch, name, value):

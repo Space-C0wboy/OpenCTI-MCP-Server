@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format is based on
 - `stix_import_bundle` obeyed an `opencti_operation` in the bundle, so a hostile bundle could delete, merge or share data
   or send email with the token's rights. A bundle in which any object carries that field, at top level or in an
   extension, is now refused before anything is imported.
+- A `.env` in the working directory, such as one in an untrusted clone, could turn on writes or turn off certificate
+  checks for a server whose URL and token come from the environment. In that setup `OPENCTI_READ_ONLY` and
+  `OPENCTI_SSL_VERIFY` in the file are now ignored with a warning: set them in the environment too.
 
 ### Fixed
 - With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as

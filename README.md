@@ -110,7 +110,7 @@ In `claude_desktop_config.json`, that is `"args": ["--isolated", "--from", "open
 
 ### Configuration
 
-Configuration is read from environment variables, or from a `.env` file in the working directory (either a standard `KEY=value` dotenv file or a JSON-style fragment). OS environment variables always take precedence over the file.
+Configuration is read from environment variables, or from a `.env` file in the working directory (either a standard `KEY=value` dotenv file or a JSON-style fragment). OS environment variables always take precedence over the file. When both `OPENCTI_URL` and `OPENCTI_TOKEN` are set in the environment, `OPENCTI_READ_ONLY` and `OPENCTI_SSL_VERIFY` are read only from the environment too: in the file they are ignored with a warning, so a `.env` in an untrusted folder cannot turn those protections off.
 
 | Variable | Required | Default | Description |
 | --- | :---: | --- | --- |

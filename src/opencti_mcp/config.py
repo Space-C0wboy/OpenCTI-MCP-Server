@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +13,8 @@ from .errors import ConfigError
 _TRUTHY = {"1", "true", "yes", "on"}
 _FALSY = {"0", "false", "no", "off"}
 _DEFAULT_ENV_PATH = Path(".env")
+
+_log = logging.getLogger(__name__)
 
 _cache: Config | None = None
 
@@ -62,6 +65,15 @@ def get_config(env_path: Path | None = None) -> Config:
     if _cache is not None:
         return _cache
     source = _read_env_file(env_path or _DEFAULT_ENV_PATH)
+    if "OPENCTI_URL" in os.environ and "OPENCTI_TOKEN" in os.environ:
+        # The working directory may be an untrusted clone: its file must not weaken this setup.
+        for key in ("OPENCTI_READ_ONLY", "OPENCTI_SSL_VERIFY"):
+            if source.pop(key, None) is not None and key not in os.environ:
+                _log.warning(
+                    "Ignored %s from the .env file: OPENCTI_URL and OPENCTI_TOKEN come from the "
+                    "environment, so set it there too",
+                    key,
+                )
     url = _get(source, "OPENCTI_URL")
     # An invalid header value makes requests raise an error that quotes the whole Authorization
     # header, and pycti logs it. Strip the ends here; refuse anything left inside, below.
