@@ -39,6 +39,9 @@ def _slim_entity(entity):
                 "name": value.get("name"),
                 "standard_id": value.get("standard_id"),
             }
+            # observables have no name, only a value
+            if "observable_value" in value:
+                slim[key]["observable_value"] = value["observable_value"]
         elif key == "externalReferences" and isinstance(value, list):
             slim[key] = [
                 {

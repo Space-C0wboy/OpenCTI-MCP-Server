@@ -98,6 +98,24 @@ def test_slim_entity_trims_from_and_to_refs():
     }
 
 
+@pytest.mark.parametrize("end", ["from", "to"])
+def test_slim_entity_keeps_the_value_of_an_observable_ref(end):
+    ref = {
+        "id": "o1",
+        "entity_type": "IPv4-Addr",
+        "standard_id": "ipv4-addr--123",
+        "observable_value": "198.51.100.7",
+        "parent_types": ["Stix-Cyber-Observable"],
+    }
+    assert _slim_entity({end: ref})[end] == {
+        "id": "o1",
+        "entity_type": "IPv4-Addr",
+        "name": None,
+        "standard_id": "ipv4-addr--123",
+        "observable_value": "198.51.100.7",
+    }
+
+
 def test_slim_entity_passthrough_for_non_dict():
     assert _slim_entity("not-a-dict") == "not-a-dict"
     assert _slim_entity(None) is None
