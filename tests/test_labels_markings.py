@@ -59,14 +59,14 @@ async def test_labels_update_and_delete_route_to_label_helper(fake_client):
     labels_markings.register(mcp, read_only=False)
     tools = {t.name: t for t in await mcp.list_tools()}
 
-    await tools["labels_update"].fn(id="lbl-1", key="color", value="#ff0000")
+    tools["labels_update"].fn(id="lbl-1", key="color", value="#ff0000")
     assert fake_client.label.calls["update_field"] == {
         "id": "lbl-1",
         "input": [{"key": "color", "value": "#ff0000"}],
     }
     assert "update_field" not in fake_client.marking_definition.calls
 
-    result = await tools["labels_delete"].fn(id="lbl-1")
+    result = tools["labels_delete"].fn(id="lbl-1")
     assert fake_client.label.calls["delete"] == {"id": "lbl-1"}
     assert result == {"deleted": "lbl-1"}
     assert "delete" not in fake_client.marking_definition.calls

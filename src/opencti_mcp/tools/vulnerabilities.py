@@ -23,7 +23,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="vulnerabilities_create", description="Create a vulnerability.", annotations=WRITE
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Vulnerability name, e.g. a CVE id")],
         description: Annotated[str | None, Field(description="Description")] = None,
     ) -> Any:

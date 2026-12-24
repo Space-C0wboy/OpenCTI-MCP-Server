@@ -106,7 +106,7 @@ def register_reads(mcp: FastMCP, *, name: str, label: str, helper: HelperGetter)
         description=f"List or search {label} entities in OpenCTI.",
         annotations=READ,
     )
-    async def _list(
+    def _list(
         search: Annotated[str | None, Field(description="Full-text search string")] = None,
         first: Annotated[int, Field(description="Max results (1-500)", ge=1, le=500)] = 25,
         after: Annotated[str | None, Field(description="Pagination cursor")] = None,
@@ -139,7 +139,7 @@ def register_reads(mcp: FastMCP, *, name: str, label: str, helper: HelperGetter)
         )
 
     @mcp.tool(name=f"{name}_get", description=f"Get a single {label} by id.", annotations=READ)
-    async def _get(
+    def _get(
         id: Annotated[str, Field(description="Entity id (STIX id or internal UUID)")],
     ) -> Any:
         return guard_size(helper(get_client()).read(id=id))
@@ -157,7 +157,7 @@ def register_update(
     @mcp.tool(
         name=f"{name}_update", description=f"Update one field on a {label}.", annotations=WRITE
     )
-    async def _update(
+    def _update(
         id: Annotated[str, Field(description="Entity id to update")],
         key: Annotated[str, Field(description="Field name, e.g. 'description' or 'confidence'")],
         value: Annotated[str, Field(description="New value for the field")],
@@ -172,7 +172,7 @@ def register_delete(
         return
 
     @mcp.tool(name=f"{name}_delete", description=f"Delete a {label} by id.", annotations=WRITE)
-    async def _delete(
+    def _delete(
         id: Annotated[str, Field(description="Entity id to delete")],
     ) -> dict:
         deleter(get_client()).delete(id=id)

@@ -82,7 +82,7 @@ async def test_identities_delete_routes_to_stix_domain_object(monkeypatch):
     identities.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "identities_delete")
-    result = await fn(id="idn-1")
+    result = fn(id="idn-1")
 
     assert sdo.calls["delete"] == {"id": "idn-1"}
     assert result == {"deleted": "idn-1"}
@@ -98,7 +98,7 @@ async def test_create_organization_maps_kwargs(monkeypatch):
     identities.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "identities_create")
-    await fn(
+    fn(
         name="Acme",
         identity_class="organization",
         marking_ids=["m1"],
@@ -121,7 +121,7 @@ async def test_create_individual_maps_type(monkeypatch):
     identities.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "identities_create")
-    await fn(name="Jane Doe", identity_class="individual")
+    fn(name="Jane Doe", identity_class="individual")
 
     call = helper.calls["create"]
     assert call["type"] == "Individual"

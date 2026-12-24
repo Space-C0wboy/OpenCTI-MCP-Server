@@ -91,13 +91,13 @@ async def test_domain_update_and_delete_route_to_stix_domain_object(
     module.register(mcp, read_only=False)
 
     tools = {t.name: t for t in await mcp.list_tools()}
-    await tools[f"{name}_update"].fn(id="e1", key="confidence", value="70")
+    tools[f"{name}_update"].fn(id="e1", key="confidence", value="70")
     assert sdo.calls["update_field"] == {
         "id": "e1",
         "input": [{"key": "confidence", "value": "70"}],
     }
 
-    result = await tools[f"{name}_delete"].fn(id="e1")
+    result = tools[f"{name}_delete"].fn(id="e1")
     assert sdo.calls["delete"] == {"id": "e1"}
     assert result == {"deleted": "e1"}
     assert not hasattr(per_entity, "update_field")

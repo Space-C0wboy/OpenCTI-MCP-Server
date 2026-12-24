@@ -25,7 +25,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="Create a tool (software used by actors).",
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Tool name")],
         description: Annotated[str | None, Field(description="Description")] = None,
         tool_types: Annotated[

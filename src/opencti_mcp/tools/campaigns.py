@@ -21,7 +21,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         return
 
     @mcp.tool(name="campaigns_create", description="Create a campaign.", annotations=WRITE)
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Campaign name")],
         description: Annotated[str | None, Field(description="Description")] = None,
     ) -> Any:

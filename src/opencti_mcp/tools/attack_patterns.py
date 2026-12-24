@@ -25,7 +25,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="Create an attack pattern (TTP).",
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Attack pattern name")],
         description: Annotated[str | None, Field(description="Description")] = None,
         x_mitre_id: Annotated[

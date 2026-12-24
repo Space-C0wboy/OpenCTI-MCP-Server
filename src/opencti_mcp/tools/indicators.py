@@ -23,7 +23,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="indicators_create", description="Create an indicator in OpenCTI.", annotations=WRITE
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Indicator name")],
         pattern: Annotated[str, Field(description="Detection pattern, e.g. a STIX pattern")],
         pattern_type: Annotated[str, Field(description="Pattern type, e.g. 'stix'")],

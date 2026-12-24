@@ -21,7 +21,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         return
 
     @mcp.tool(name="labels_create", description="Create a label in OpenCTI.", annotations=WRITE)
-    async def _create(
+    def _create(
         value: Annotated[str, Field(description="Label text")],
         color: Annotated[str | None, Field(description="Hex color, e.g. '#ff0000'")] = None,
     ) -> Any:

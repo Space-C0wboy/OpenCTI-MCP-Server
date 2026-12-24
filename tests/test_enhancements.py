@@ -63,7 +63,7 @@ async def test_relationships_for_entity_registered_read_only(monkeypatch):
     assert "relationships_for_entity" in names
 
     fn = await _fn(mcp, "relationships_for_entity")
-    await fn(entity_id="e1", relationship_type="uses", after="c1")
+    fn(entity_id="e1", relationship_type="uses", after="c1")
 
     assert helper.calls["list"] == {
         "fromOrToId": "e1",
@@ -86,7 +86,7 @@ async def test_observables_by_value_registered_read_only(monkeypatch):
     assert "observables_by_value" in names
 
     fn = await _fn(mcp, "observables_by_value")
-    await fn(value="1.2.3.4", after="c1")
+    fn(value="1.2.3.4", after="c1")
 
     assert helper.calls["list"] == {
         "filters": {
@@ -125,7 +125,7 @@ async def test_search_all_registered_read_only(monkeypatch):
     assert "search_all" in names
 
     fn = await _fn(mcp, "search_all")
-    await fn(query="emotet", types=["Malware"], after="c1")
+    fn(query="emotet", types=["Malware"], after="c1")
 
     assert helper.calls["list"] == {
         "search": "emotet",

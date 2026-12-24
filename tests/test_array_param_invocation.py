@@ -77,13 +77,13 @@ async def test_malware_create_forwards_lists_and_empty_as_none(monkeypatch):
     malware.register(mcp, read_only=False)
     fn = await _fn(mcp, "malware_create")
 
-    await fn(name="M", malware_types=["ransomware"], marking_ids=["m1"], label_ids=["l1"])
+    fn(name="M", malware_types=["ransomware"], marking_ids=["m1"], label_ids=["l1"])
     call = helper.calls["create"]
     assert call["malware_types"] == ["ransomware"]
     assert call["objectMarking"] == ["m1"]
     assert call["objectLabel"] == ["l1"]
 
-    await fn(name="M2")
+    fn(name="M2")
     call = helper.calls["create"]
     assert call["malware_types"] is None
     assert call["objectMarking"] is None
@@ -99,12 +99,12 @@ async def test_intrusion_sets_create_forwards_lists_and_empty_as_none(monkeypatc
     intrusion_sets.register(mcp, read_only=False)
     fn = await _fn(mcp, "intrusion_sets_create")
 
-    await fn(name="IS", marking_ids=["m1"], label_ids=["l1"])
+    fn(name="IS", marking_ids=["m1"], label_ids=["l1"])
     call = helper.calls["create"]
     assert call["objectMarking"] == ["m1"]
     assert call["objectLabel"] == ["l1"]
 
-    await fn(name="IS2")
+    fn(name="IS2")
     call = helper.calls["create"]
     assert call["objectMarking"] is None
     assert call["objectLabel"] is None
@@ -119,13 +119,13 @@ async def test_tools_create_forwards_lists_and_empty_as_none(monkeypatch):
     tools_mod.register(mcp, read_only=False)
     fn = await _fn(mcp, "tools_create")
 
-    await fn(name="T", tool_types=["remote-access"], marking_ids=["m1"], label_ids=["l1"])
+    fn(name="T", tool_types=["remote-access"], marking_ids=["m1"], label_ids=["l1"])
     call = helper.calls["create"]
     assert call["tool_types"] == ["remote-access"]
     assert call["objectMarking"] == ["m1"]
     assert call["objectLabel"] == ["l1"]
 
-    await fn(name="T2")
+    fn(name="T2")
     call = helper.calls["create"]
     assert call["tool_types"] is None
     assert call["objectMarking"] is None
@@ -141,11 +141,11 @@ async def test_threat_actors_create_forwards_list_and_empty_as_none(monkeypatch)
     threat_actors.register(mcp, read_only=False)
     fn = await _fn(mcp, "threat_actors_create")
 
-    await fn(name="TA", threat_actor_types=["crime-syndicate"])
+    fn(name="TA", threat_actor_types=["crime-syndicate"])
     call = helper.calls["create"]
     assert call["threat_actor_types"] == ["crime-syndicate"]
 
-    await fn(name="TA2")
+    fn(name="TA2")
     call = helper.calls["create"]
     assert call["threat_actor_types"] is None
 
@@ -159,8 +159,8 @@ async def test_search_all_forwards_list_and_empty_as_none(monkeypatch):
     search.register(mcp, read_only=True)
     fn = await _fn(mcp, "search_all")
 
-    await fn(query="emotet", types=["Malware"])
+    fn(query="emotet", types=["Malware"])
     assert helper.calls["list"]["types"] == ["Malware"]
 
-    await fn(query="emotet")
+    fn(query="emotet")
     assert helper.calls["list"]["types"] is None

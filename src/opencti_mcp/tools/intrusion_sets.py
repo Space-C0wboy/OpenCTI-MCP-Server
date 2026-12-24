@@ -23,7 +23,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="intrusion_sets_create", description="Create an intrusion set.", annotations=WRITE
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Intrusion set name")],
         description: Annotated[str | None, Field(description="Description")] = None,
         marking_ids: Annotated[

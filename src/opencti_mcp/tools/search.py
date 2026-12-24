@@ -18,7 +18,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=READ,
     )
-    async def _search_all(
+    def _search_all(
         query: Annotated[str, Field(description="Full-text search string")],
         types: Annotated[
             list[str],

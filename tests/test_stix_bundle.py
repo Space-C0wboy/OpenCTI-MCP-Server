@@ -123,7 +123,7 @@ async def test_stix_export_entity_invokes_helper(monkeypatch):
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_entity")
-    await fn(entity_type="Malware", entity_id="m1")
+    fn(entity_type="Malware", entity_id="m1")
 
     assert fake_client.stix2.calls["get_stix_bundle_or_object_from_entity_id"] == {
         "entity_type": "Malware",
@@ -143,7 +143,7 @@ async def test_stix_export_list_invokes_helper(monkeypatch):
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_list")
-    result = await fn(entity_type="Report", first=10, mode="full")
+    result = fn(entity_type="Report", first=10, mode="full")
 
     assert fake_client.stix_core_object.calls["list"] == {
         "types": ["Report"],
@@ -169,7 +169,7 @@ async def test_stix_export_list_simple_mode_passes_with_files_false(monkeypatch)
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_list")
-    await fn(entity_type="Campaign", first=5, mode="simple")
+    fn(entity_type="Campaign", first=5, mode="simple")
 
     assert fake_client.stix_core_object.calls["list"] == {
         "types": ["Campaign"],
@@ -191,7 +191,7 @@ async def test_stix_export_list_returns_note_when_bundle_too_large(monkeypatch):
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_list")
-    result = await fn(entity_type="Campaign", first=25)
+    result = fn(entity_type="Campaign", first=25)
 
     assert "_note" in result
     assert result["object_count"] == 1
@@ -205,7 +205,7 @@ async def _import(monkeypatch, fake_client, objects, **kw):
     mcp = FastMCP(name="t")
     stix_bundle.register(mcp, read_only=False)
     fn = await _fn(mcp, "stix_import_bundle")
-    return await fn(bundle_json=json.dumps({"type": "bundle", "objects": objects}), **kw)
+    return fn(bundle_json=json.dumps({"type": "bundle", "objects": objects}), **kw)
 
 
 @pytest.mark.asyncio

@@ -28,7 +28,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=READ,
     )
-    async def _by_value(
+    def _by_value(
         value: Annotated[
             str,
             Field(
@@ -66,7 +66,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         observable_key: Annotated[
             str, Field(description="Observable key, e.g. 'IPv4-Addr.value' or 'Domain-Name.value'")
         ],

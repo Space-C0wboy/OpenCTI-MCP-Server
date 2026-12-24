@@ -23,7 +23,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="List relationships touching a given entity (as either source or target) — answers 'what is related to X'.",
         annotations=READ,
     )
-    async def _for_entity(
+    def _for_entity(
         entity_id: Annotated[
             str,
             Field(description="Entity id whose relationships to fetch (matches source OR target)"),
@@ -55,7 +55,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="Create a STIX core relationship between two entities.",
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         from_id: Annotated[str, Field(description="Source entity id")],
         to_id: Annotated[str, Field(description="Target entity id")],
         relationship_type: Annotated[

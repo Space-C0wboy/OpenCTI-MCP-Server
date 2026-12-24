@@ -23,7 +23,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     @mcp.tool(
         name="cases_create", description="Create an incident-response case.", annotations=WRITE
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Case name")],
         description: Annotated[str | None, Field(description="Description")] = None,
         severity: Annotated[str | None, Field(description="Severity, e.g. 'high'")] = None,

@@ -21,7 +21,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         return
 
     @mcp.tool(name="reports_create", description="Create a report in OpenCTI.", annotations=WRITE)
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Report name")],
         published: Annotated[str, Field(description="ISO-8601 published date")],
         description: Annotated[str | None, Field(description="Description")] = None,

@@ -244,7 +244,7 @@ async def test_indicators_list_returns_slimmed_entities(monkeypatch):
 
     tools = {t.name: t for t in await mcp.list_tools()}
     fn = tools["indicators_list"].fn
-    result = await fn()
+    result = fn()
 
     entity = result["entities"][0]
     assert "objects" not in entity

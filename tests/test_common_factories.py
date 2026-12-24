@@ -102,7 +102,7 @@ async def test_register_update_defaults_to_stix_domain_object(monkeypatch):
     _common.register_update(mcp, name="w", label="w", read_only=False)
     fn = ({t.name: t for t in await mcp.list_tools()})["w_update"].fn
 
-    await fn(id="abc", key="description", value="new")
+    fn(id="abc", key="description", value="new")
 
     assert generic.calls["update_field"] == {
         "id": "abc",
@@ -121,7 +121,7 @@ async def test_register_delete_defaults_to_stix_domain_object(monkeypatch):
     _common.register_delete(mcp, name="w", label="w", read_only=False)
     fn = ({t.name: t for t in await mcp.list_tools()})["w_delete"].fn
 
-    result = await fn(id="abc")
+    result = fn(id="abc")
 
     assert generic.calls["delete"] == {"id": "abc"}
     assert result == {"deleted": "abc"}
@@ -139,7 +139,7 @@ async def test_register_update_uses_custom_editor(monkeypatch):
     )
     fn = ({t.name: t for t in await mcp.list_tools()})["w_update"].fn
 
-    await fn(id="abc", key="k", value="v")
+    fn(id="abc", key="k", value="v")
 
     assert generic.calls["update_field"] == {"id": "abc", "input": [{"key": "k", "value": "v"}]}
 
@@ -155,6 +155,6 @@ async def test_register_delete_uses_custom_deleter(monkeypatch):
     )
     fn = ({t.name: t for t in await mcp.list_tools()})["w_delete"].fn
 
-    await fn(id="abc")
+    fn(id="abc")
 
     assert generic.calls["delete"] == {"id": "abc"}

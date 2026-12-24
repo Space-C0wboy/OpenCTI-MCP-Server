@@ -31,7 +31,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="Create an identity (organization, individual, system, or sector).",
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Identity name")],
         identity_class: Annotated[
             str, Field(description="Identity type: organization | individual | system | sector")

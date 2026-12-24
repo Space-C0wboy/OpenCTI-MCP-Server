@@ -21,7 +21,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         return
 
     @mcp.tool(name="incidents_create", description="Create an incident entity.", annotations=WRITE)
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Incident name")],
         description: Annotated[str | None, Field(description="Description")] = None,
         incident_type: Annotated[str | None, Field(description="Incident type")] = None,
