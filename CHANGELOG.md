@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format is based on
   rest. `search_all`, `relationships_for_entity` and `observables_by_value` now accept `after`.
 - Relationship lists showed a linked observable, such as an IP address, domain or file, with `name: null` and no value.
   The `from` and `to` of a relationship now include `observable_value` for observables.
+- `observables_create` dropped the description when `additional_hashes` was given, and ignored the extra hashes when the
+  key was not `File.hashes.<ALGO>`. The description is now kept, and any other key with `additional_hashes` is an error.
 
 ## [0.2.2] - 2026-12-24
 

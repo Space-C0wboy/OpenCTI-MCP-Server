@@ -61,7 +61,8 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "normalized to 'File.*'. Values for keys ending in '.number' (e.g. "
             "'Autonomous-System.number') are coerced to integers. Use "
             "additional_hashes to attach extra file hashes (e.g. 'SHA-1:...', "
-            "'MD5:...') alongside the primary hash on a file observable."
+            "'MD5:...') alongside the primary hash; observable_key must then be "
+            "'File.hashes.<ALGO>'."
         ),
         annotations=WRITE,
     )
@@ -93,8 +94,14 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
                     f"observable_value for {key} must be an integer, got {observable_value!r}"
                 ) from exc
 
+        if additional_hashes and not key.startswith("File.hashes."):
+            raise ValueError(
+                "additional_hashes needs an observable_key of the form 'File.hashes.<ALGO>' "
+                f"(e.g. 'File.hashes.SHA-256', case-sensitive), got {observable_key!r}"
+            )
+
         client = get_client()
-        if additional_hashes and key.startswith("File.hashes."):
+        if additional_hashes:
             algo = key.split(".")[-1]  # e.g. "SHA-256"
             hashes = {algo: observable_value}
             for entry in additional_hashes:
@@ -104,6 +111,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
                 hashes[a.strip()] = v.strip()
             return client.stix_cyber_observable.create(
                 observableData={"type": "File", "hashes": hashes},
+                simple_observable_description=description,
                 objectMarking=marking_ids or None,
                 objectLabel=label_ids or None,
             )

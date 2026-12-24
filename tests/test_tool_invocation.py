@@ -459,10 +459,12 @@ async def test_observables_create_multi_hash_file_uses_observable_data(monkeypat
     await fn(
         observable_key="File.hashes.SHA-256",
         observable_value="<sha256>",
+        description="dropper",
         additional_hashes=["SHA-1:aaa", "MD5:bbb"],
     )
 
     call = helper.calls["create"]
+    assert call["simple_observable_description"] == "dropper"
     assert "simple_observable_key" not in call
     assert call["observableData"]["type"] == "File"
     assert call["observableData"]["hashes"] == {
@@ -470,6 +472,21 @@ async def test_observables_create_multi_hash_file_uses_observable_data(monkeypat
         "SHA-1": "aaa",
         "MD5": "bbb",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["File.name", "file.hashes.sha-256", "IPv4-Addr.value"])
+async def test_observables_create_rejects_additional_hashes_with_other_key(monkeypatch, key):
+    helper = FakeObservableHelper()
+    fake_client = type("C", (), {"stix_cyber_observable": helper})()
+    monkeypatch.setattr("opencti_mcp.tools.observables.get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    observables.register(mcp, read_only=False)
+
+    fn = await _fn(mcp, "observables_create")
+    with pytest.raises(ValueError, match="additional_hashes"):
+        await fn(observable_key=key, observable_value="x", additional_hashes=["MD5:bbb"])
+    assert "create" not in helper.calls
 
 
 @pytest.mark.asyncio
