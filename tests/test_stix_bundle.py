@@ -13,9 +13,14 @@ that records the kwargs it was called with.
 
 from __future__ import annotations
 
-import pytest
-from fastmcp import FastMCP
+import json
 
+import pytest
+import requests
+from fastmcp import FastMCP
+from pycti import OpenCTIApiClient
+
+from opencti_mcp import client as client_module
 from opencti_mcp import tools as tools_pkg
 from opencti_mcp.tools import stix_bundle
 
@@ -34,8 +39,30 @@ class FakeStix2Helper:
         return self._export_selected_result
 
     def import_bundle_from_json(self, **kw):
+        """Like pycti: a rejected object is logged, then listed as imported."""
         self.calls["import_bundle_from_json"] = kw
-        return (["a", "b"], [])
+        imported = []
+        for item in json.loads(kw["json_data"])["objects"]:
+            if item["type"] == "x-unsupported":
+                continue  # the splitter drops it
+            try:
+                self.import_item(item, kw["update"], None, None, "bundle--1")
+            except ValueError:
+                pass
+            imported.append({"id": item["id"], "type": item["type"]})
+        return imported, []
+
+    def import_item(self, item, update=False, types=None, work_id=None, bundle_id=None):
+        if "error" in item:
+            raise ValueError(item["error"])
+        if item["type"] != "label":  # pycti ignores what label.create returned
+            self.set_in_cache(item["id"], {"id": "internal"})
+        if "late_error" in item:
+            raise ValueError(item["late_error"])
+        return True
+
+    def set_in_cache(self, data_id, data):
+        pass
 
 
 class FakeStixCoreObjectHelper:
@@ -173,22 +200,145 @@ async def test_stix_export_list_returns_note_when_bundle_too_large(monkeypatch):
     assert "objects" not in result
 
 
+async def _import(monkeypatch, fake_client, objects, **kw):
+    monkeypatch.setattr(stix_bundle, "get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    stix_bundle.register(mcp, read_only=False)
+    fn = await _fn(mcp, "stix_import_bundle")
+    return await fn(bundle_json=json.dumps({"type": "bundle", "objects": objects}), **kw)
+
+
 @pytest.mark.asyncio
 async def test_stix_import_bundle_invokes_helper_and_returns_summary(monkeypatch):
     fake_client = _fake_client()
-    monkeypatch.setattr(stix_bundle, "get_client", lambda: fake_client)
-
-    mcp = FastMCP(name="t")
-    stix_bundle.register(mcp, read_only=False)
-
-    fn = await _fn(mcp, "stix_import_bundle")
-    result = await fn(bundle_json='{"type":"bundle"}', update=True)
+    objects = [{"type": "malware", "id": "malware--1"}, {"type": "tool", "id": "tool--1"}]
+    result = await _import(monkeypatch, fake_client, objects, update=True)
 
     assert fake_client.stix2.calls["import_bundle_from_json"] == {
-        "json_data": '{"type":"bundle"}',
+        "json_data": json.dumps({"type": "bundle", "objects": objects}),
         "update": True,
     }
-    assert result == {"imported_count": 2, "failed_count": 0}
+    assert result == {
+        "complete": True,
+        "imported_count": 2,
+        "failed_count": 0,
+        "unknown_count": 0,
+        "rejected": [],
+        "unknown": [],
+    }
+
+
+@pytest.mark.asyncio
+async def test_stix_import_bundle_separates_rejected_and_unknown(monkeypatch):
+    result = await _import(
+        monkeypatch,
+        _fake_client(),
+        [
+            {"type": "malware", "id": "malware--1"},
+            {"type": "malware", "id": "malware--2", "error": "FORBIDDEN_ACCESS"},
+            {"type": "label", "id": "label--1"},
+            {"type": "x-unsupported", "id": "x-unsupported--1"},
+        ],
+    )
+
+    assert (result["imported_count"], result["failed_count"], result["unknown_count"]) == (1, 2, 1)
+    assert result["complete"] is False
+    refused, dropped = result["rejected"]
+    assert refused == {
+        "id": "malware--2",
+        "type": "malware",
+        "reason": "ValueError: FORBIDDEN_ACCESS",
+    }
+    assert dropped["id"] == "x-unsupported--1"
+    assert "did not try" in dropped["reason"]
+    assert result["unknown"] == [{"id": "label--1", "type": "label"}]
+
+
+@pytest.mark.asyncio
+async def test_stix_import_bundle_forgets_an_error_that_a_retry_fixed(monkeypatch):
+    fake_client = _fake_client()
+    helper = type(fake_client.stix2)
+
+    def import_twice(self, **kw):
+        item = json.loads(kw["json_data"])["objects"][0]
+        with pytest.raises(ValueError):
+            self.import_item({**item, "error": "LOCK_ERROR"})
+        self.import_item(item)
+        return [{"id": item["id"], "type": item["type"]}], []
+
+    monkeypatch.setattr(helper, "import_bundle_from_json", import_twice)
+    result = await _import(monkeypatch, fake_client, [{"type": "malware", "id": "malware--1"}])
+    assert result["complete"] is True
+    assert result["imported_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_stix_import_bundle_says_when_a_failed_object_was_partly_stored(monkeypatch):
+    # pycti creates an observable first and its nested references after
+    item = {"type": "file", "id": "file--1", "late_error": "MISSING_REFERENCE_ERROR"}
+    result = await _import(monkeypatch, _fake_client(), [item])
+    assert (result["imported_count"], result["failed_count"]) == (0, 1)
+    assert result["rejected"][0]["reason"] == (
+        "stored, but not completely: ValueError: MISSING_REFERENCE_ERROR"
+    )
+
+
+@pytest.mark.asyncio
+async def test_stix_import_bundle_shortens_long_lists_but_not_the_counts(monkeypatch):
+    objects = [{"type": "malware", "id": f"malware--{i}", "error": "x" * 5000} for i in range(1000)]
+    result = await _import(monkeypatch, _fake_client(), objects)
+    assert result["failed_count"] == 1000
+    assert len(result["rejected"]) == 100
+    assert "_note" in result
+    assert len(json.dumps(result)) < stix_bundle._SIZE_LIMIT
+
+
+@pytest.mark.asyncio
+async def test_stix_import_bundle_with_the_real_pycti(monkeypatch):
+    """The outcome is read from pycti's internals, so run the real import over a fake network."""
+    api = OpenCTIApiClient("http://cti.example.com", "s3cret-token", perform_health_check=False)
+
+    def send(request, **kwargs):
+        body = json.loads(request.body)
+        name = (body["variables"].get("input") or {}).get("name")
+        if name == "refused":
+            error = {"name": "FORBIDDEN_ACCESS", "message": "not allowed for s3cret-token"}
+            reply = {"errors": [error]}
+        elif "malwareAdd" in body["query"]:
+            reply = {"data": {"malwareAdd": {"id": "internal-1", "entity_type": "Malware"}}}
+        elif "labelAdd" in body["query"]:
+            reply = {"data": {"labelAdd": {"id": "internal-2", "entity_type": "Label"}}}
+        else:
+            reply = {"data": {"vocabularyCategories": []}}
+        response = requests.Response()
+        response.status_code, response._content = 200, json.dumps(reply).encode()
+        return response
+
+    api.session.send = send
+    client_module._hide_token(api.session, "s3cret-token")
+    ids = [f"00000000-0000-4000-8000-00000000000{n}" for n in range(5)]
+    result = await _import(
+        monkeypatch,
+        api,
+        [
+            {"type": "malware", "id": f"malware--{ids[0]}", "name": "stored"},
+            {"type": "malware", "id": f"malware--{ids[1]}", "name": "refused"},
+            {"type": "malware", "id": f"malware--{ids[2]}"},
+            {"type": "label", "id": f"label--{ids[3]}", "value": "x", "color": "#fff"},
+            {"type": "x-unsupported", "id": f"x-unsupported--{ids[4]}"},
+        ],
+    )
+
+    rejected = {r["id"]: r["reason"] for r in result["rejected"]}
+    assert result["imported_count"] == 1
+    assert "FORBIDDEN_ACCESS" in rejected[f"malware--{ids[1]}"]
+    assert "[redacted]" in rejected[f"malware--{ids[1]}"]
+    assert "s3cret-token" not in json.dumps(result)
+    assert "did not try" in rejected[f"x-unsupported--{ids[4]}"]
+    assert rejected[f"malware--{ids[2]}"] == "KeyError: 'name'"
+    assert len(rejected) == 3
+    assert result["unknown"] == [{"id": f"label--{ids[3]}", "type": "label"}]
+    assert result["complete"] is False
 
 
 def _fake_full_client_with_stix2_helper():

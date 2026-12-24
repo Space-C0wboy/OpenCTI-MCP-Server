@@ -53,7 +53,7 @@ Every `*_list` tool also accepts `order_by` (a field name, e.g. `"created_at"`) 
 - `groups_list` / `groups_get(id)` — list/get OpenCTI groups.
 - `files_for_entity(entity_id)` — list files/attachments on an entity.
 - `stix_export_entity(entity_type, entity_id, mode?)` / `stix_export_list(entity_type, first=25, mode?)` — export a single entity, or up to `first` entities of a type (max 500), as a STIX 2 bundle; large exports are capped by `first`, and if the bundle is still too large a small note (`_note`, `entity_type`, `first`, `object_count`) is returned instead.
-- `stix_import_bundle(bundle_json, update?)` — **write, requires `OPENCTI_READ_ONLY=false`** — bulk create/update entities and relationships from a STIX bundle.
+- `stix_import_bundle(bundle_json, update?)` — **write, requires `OPENCTI_READ_ONLY=false`** — bulk create/update entities and relationships from a STIX bundle. The import succeeded only if `complete` is true; otherwise `rejected` names the failed objects with the reason, and `unknown` those whose outcome `pycti` does not report.
 - `entity_ask_enrichment(entity_id, connector_id)` — **write, requires `OPENCTI_READ_ONLY=false`** — trigger a connector to enrich an entity.
 
 Two related capabilities are intentionally not exposed as typed tools and remain available via `graphql_query`: OpenCTI status templates, and connector start/stop/reset (`pycti` exposes no dedicated method for either).
