@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 from typing import Annotated, Any
 
@@ -8,6 +9,71 @@ from pydantic import Field
 
 from ..client import get_client
 from ._common import _SIZE_LIMIT, READ, WRITE
+
+_MAX_LISTED = 100  # rejected or unknown objects named in one result
+_MAX_REASON = 500  # characters
+
+
+def _import_bundle(stix2: Any, bundle_json: str, update: bool) -> dict[str, Any]:
+    """Import a bundle and report what became of each object.
+
+    pycti's own return value cannot be used for that: it lists a rejected object as imported and
+    leaves out the ones it drops. So watch the two methods that know, on a copy of the shared helper:
+    import_item raises the reason, and set_in_cache is given the object's id once OpenCTI has
+    returned the stored object.
+    """
+    stix2 = copy.copy(stix2)
+    import_item, set_in_cache = stix2.import_item, stix2.set_in_cache
+    errors: dict[str, str] = {}
+    stored: set[str] = set()
+
+    def watched_import_item(item: dict, *args: Any, **kwargs: Any) -> Any:
+        errors.pop(item["id"], None)  # pycti retries some errors: the last attempt counts
+        try:
+            result = import_item(item, *args, **kwargs)
+        except Exception as e:
+            errors[item["id"]] = f"{type(e).__name__}: {e}"[:_MAX_REASON]
+            raise
+        if result is False:  # pycti 6.8 returns this instead of raising
+            errors[item["id"]] = "pycti gave no reason"
+        return result
+
+    def watched_set_in_cache(data_id: str, data: Any) -> None:
+        stored.add(data_id)
+        set_in_cache(data_id, data)
+
+    stix2.import_item, stix2.set_in_cache = watched_import_item, watched_set_in_cache
+    listed, _ = stix2.import_bundle_from_json(json_data=bundle_json, update=update)
+    listed_ids = {item["id"] for item in listed}
+
+    imported_count = 0
+    rejected, unknown = [], []
+    objects = {item["id"]: item["type"] for item in json.loads(bundle_json)["objects"]}
+    for id_, type_ in objects.items():
+        if id_ in errors:
+            partly = "stored, but not completely: " if id_ in stored else ""
+            rejected.append({"id": id_, "type": type_, "reason": partly + errors[id_]})
+        elif id_ in stored:
+            imported_count += 1
+        elif id_ in listed_ids:
+            unknown.append({"id": id_, "type": type_})
+        else:
+            reason = "pycti did not try to import it: unsupported type or missing reference"
+            rejected.append({"id": id_, "type": type_, "reason": reason})
+
+    result = {
+        "complete": not rejected and not unknown,
+        "imported_count": imported_count,
+        "failed_count": len(rejected),
+        "unknown_count": len(unknown),
+        "rejected": rejected[:_MAX_LISTED],
+        "unknown": unknown[:_MAX_LISTED],
+    }
+    if max(len(rejected), len(unknown)) > _MAX_LISTED:
+        result["_note"] = (
+            f"Only the first {_MAX_LISTED} objects of each list are shown; the counts are complete."
+        )
+    return result
 
 
 def register(mcp: FastMCP, *, read_only: bool) -> None:
@@ -76,7 +142,9 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         name="stix_import_bundle",
         description=(
             "Import a STIX 2 bundle into OpenCTI. This CREATES/updates data in OpenCTI: "
-            "a bulk write that can add or modify many entities and relationships."
+            "a bulk write that can add or modify many entities and relationships. "
+            "It succeeded only if `complete` is true. Otherwise `rejected` names the objects that "
+            "failed, with the reason, and `unknown` those whose outcome pycti does not report."
         ),
         annotations=WRITE,
     )
@@ -86,7 +154,4 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             bool, Field(description="Update existing entities if they already exist")
         ] = False,
     ) -> Any:
-        imported, failed = get_client().stix2.import_bundle_from_json(
-            json_data=bundle_json, update=update
-        )
-        return {"imported_count": len(imported), "failed_count": len(failed)}
+        return _import_bundle(get_client().stix2, bundle_json, update)

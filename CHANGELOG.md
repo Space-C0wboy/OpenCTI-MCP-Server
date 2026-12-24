@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-24
+
+### Fixed
+- `stix_import_bundle` counted objects that OpenCTI had rejected as imported, and left out the ones pycti drops, such as
+  an unsupported type. The result now has `complete`, which is true only if every object is confirmed stored, and names
+  each `rejected` object with the reason. Objects whose outcome pycti does not report, such as a top-level label or one
+  with an `opencti_operation`, are listed as `unknown`. `imported_count` and `failed_count` keep their names but count
+  distinct objects that are confirmed stored and not imported, so they can differ from before for the same bundle.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed
