@@ -30,6 +30,9 @@ class FakeStixDomainObjectHelper:
     def __init__(self):
         self.calls = {}
 
+    def read(self, **kw):
+        return {"entity_type": "Organization"}
+
     def update_field(self, **kw):
         self.calls["update_field"] = kw
         return {"id": kw.get("id")}

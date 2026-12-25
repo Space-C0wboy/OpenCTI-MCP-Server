@@ -18,6 +18,9 @@ All notable changes to this project are documented here. The format is based on
 - A `.env` in the working directory, such as one in an untrusted clone, could turn on writes or turn off certificate
   checks for a server whose URL and token come from the environment. In that setup `OPENCTI_READ_ONLY` and
   `OPENCTI_SSL_VERIFY` in the file are now ignored with a warning: set them in the environment too.
+- A `_delete` or `_update` tool acted on any domain object, so `malware_delete` with a report's id deleted the report.
+  Each tool now reads the object first and refuses another type or an unknown id. `threat_actors_*` covers threat actor
+  groups only and `cases_*` incident response cases only.
 
 ### Fixed
 - With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as

@@ -3,6 +3,7 @@ from fastmcp import FastMCP
 
 from opencti_mcp import client
 from opencti_mcp.tools import (
+    _common,
     attack_patterns,
     campaigns,
     incidents,
@@ -67,8 +68,12 @@ class _PerEntityHelper:
 
 
 class _StixDomainObjectHelper:
-    def __init__(self):
+    def __init__(self, entity_type):
         self.calls = {}
+        self.entity_type = entity_type
+
+    def read(self, **kw):
+        return {"entity_type": self.entity_type}
 
     def update_field(self, **kw):
         self.calls["update_field"] = kw
@@ -84,7 +89,7 @@ async def test_domain_update_and_delete_route_to_stix_domain_object(
     monkeypatch, module, attr, name
 ):
     per_entity = _PerEntityHelper()
-    sdo = _StixDomainObjectHelper()
+    sdo = _StixDomainObjectHelper(_common._ENTITY_TYPES[name][0])
     fake = type("C", (), {attr: per_entity, "stix_domain_object": sdo})()
     monkeypatch.setattr("opencti_mcp.tools._common.get_client", lambda: fake)
     mcp = FastMCP(name="t")

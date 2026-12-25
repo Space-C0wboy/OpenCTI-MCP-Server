@@ -147,12 +147,37 @@ def register_reads(mcp: FastMCP, *, name: str, label: str, helper: HelperGetter)
 
 _DEFAULT_EDITOR = lambda c: c.stix_domain_object
 
+# The generic editor acts on any domain object, so each tool name lists the types it may touch.
+_ENTITY_TYPES = {
+    "attack_patterns": ("Attack-Pattern",),
+    "campaigns": ("Campaign",),
+    "cases": ("Case-Incident",),
+    "identities": ("Individual", "Organization", "Sector", "SecurityPlatform", "System"),
+    "incidents": ("Incident",),
+    "indicators": ("Indicator",),
+    "intrusion_sets": ("Intrusion-Set",),
+    "malware": ("Malware",),
+    "reports": ("Report",),
+    "threat_actors": ("Threat-Actor-Group",),
+    "tools": ("Tool",),
+    "vulnerabilities": ("Vulnerability",),
+}
+
+
+def _require_type(client: Any, id: str, types: tuple[str, ...], label: str) -> None:
+    found = client.stix_domain_object.read(id=id, customAttributes="entity_type")
+    if not found:
+        raise ValueError(f"No {label} found with id {id}; nothing was changed")
+    if found["entity_type"] not in types:
+        raise ValueError(f"{id} is a {found['entity_type']}, not a {label}; nothing was changed")
+
 
 def register_update(
     mcp: FastMCP, *, name: str, label: str, read_only: bool, editor: HelperGetter = _DEFAULT_EDITOR
 ) -> None:
     if read_only:
         return
+    types = _ENTITY_TYPES[name] if editor is _DEFAULT_EDITOR else None
 
     @mcp.tool(
         name=f"{name}_update", description=f"Update one field on a {label}.", annotations=WRITE
@@ -162,7 +187,10 @@ def register_update(
         key: Annotated[str, Field(description="Field name, e.g. 'description' or 'confidence'")],
         value: Annotated[str, Field(description="New value for the field")],
     ) -> Any:
-        return editor(get_client()).update_field(id=id, input=[{"key": key, "value": value}])
+        client = get_client()
+        if types:
+            _require_type(client, id, types, label)
+        return editor(client).update_field(id=id, input=[{"key": key, "value": value}])
 
 
 def register_delete(
@@ -170,10 +198,14 @@ def register_delete(
 ) -> None:
     if read_only:
         return
+    types = _ENTITY_TYPES[name] if deleter is _DEFAULT_EDITOR else None
 
     @mcp.tool(name=f"{name}_delete", description=f"Delete a {label} by id.", annotations=WRITE)
     def _delete(
         id: Annotated[str, Field(description="Entity id to delete")],
     ) -> dict:
-        deleter(get_client()).delete(id=id)
+        client = get_client()
+        if types:
+            _require_type(client, id, types, label)
+        deleter(client).delete(id=id)
         return {"deleted": id}
