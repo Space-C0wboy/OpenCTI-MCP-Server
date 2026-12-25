@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- Python 3.11 or later is now required, because the `dnspython` release that fixes two security alerts
+  (GHSA-vvf4-9x63-8xvv and GHSA-45c3-73f7-pv4m) does not support Python 3.10. If you are on 3.10, move to 3.11 or later.
+  Without it, an installer can only pick an older opencti-mcp release.
+
 ### Security
 - `stix_import_bundle` obeyed an `opencti_operation` in the bundle, so a hostile bundle could delete, merge or share data
   or send email with the token's rights. A bundle in which any object carries that field, at top level or in an
