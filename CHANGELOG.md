@@ -41,6 +41,9 @@ All notable changes to this project are documented here. The format is based on
 - The `update` parameter of `stix_import_bundle` suggested that false left existing entities alone. OpenCTI always
   upserts them; true also allows force-merging ambiguous matches. The description and README now say so.
 
+### Tests
+- Every tool now runs in a test against the installed `pycti`, so a method or argument it lacks fails CI.
+
 ## [0.2.2] - 2026-12-24
 
 ### Fixed

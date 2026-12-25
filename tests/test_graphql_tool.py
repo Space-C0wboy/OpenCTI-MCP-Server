@@ -7,11 +7,11 @@ from opencti_mcp.tools import graphql as gql_tool
 
 @pytest.mark.asyncio
 async def test_graphql_query_registered_and_runs(monkeypatch):
-    monkeypatch.setattr(client, "run_raw_query", lambda q, v=None: {"data": {"ok": True}})
+    monkeypatch.setattr(gql_tool, "run_raw_query", lambda q, v=None: {"data": {"ok": True}})
     mcp = FastMCP(name="t")
     gql_tool.register(mcp, read_only=False)
-    names = set(({t.name: t for t in await mcp.list_tools()}).keys())
-    assert "graphql_query" in names
+    tools = {t.name: t for t in await mcp.list_tools()}
+    assert tools["graphql_query"].fn("query { x }") == {"data": {"ok": True}}
 
 
 @pytest.mark.asyncio
