@@ -54,7 +54,8 @@ All notable changes to this project are documented here. The format is based on
   upserts them; true also allows force-merging ambiguous matches. The description and README now say so.
 
 ### Tests
-- Every tool now runs in a test against the installed `pycti`, so a method or argument it lacks fails CI.
+- Every tool now runs in a test against the installed `pycti`, so a helper or method it lacks fails CI. Wrong argument
+  names are caught only where `pycti` declares its arguments; most of its methods take `**kwargs`.
 
 ## [0.2.2] - 2026-12-24
 
