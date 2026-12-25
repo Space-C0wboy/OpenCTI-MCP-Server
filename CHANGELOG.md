@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Changed
 - Python 3.11 or later is now required, because the `dnspython` release that fixes two security alerts
   (GHSA-vvf4-9x63-8xvv and GHSA-45c3-73f7-pv4m) does not support Python 3.10. If you are on 3.10, move to 3.11 or later.
@@ -49,7 +51,7 @@ All notable changes to this project are documented here. The format is based on
 - One slow OpenCTI reply, or a bundle import waiting to retry, froze the server for every client. Tools now run in worker
   threads, so other calls carry on. Bundle imports still run one at a time.
 - The README command for pinning `pycti` named no opencti-mcp version, so for many pins `uvx` silently installed 0.1.1,
-  without the security fixes, until the releases before 0.2.1 were yanked from PyPI. It now asks for `opencti-mcp>=0.2.1`.
+  without the security fixes, until the releases before 0.2.1 were yanked from PyPI. It now asks for `opencti-mcp>=0.3.0`.
 - The `update` parameter of `stix_import_bundle` suggested that false left existing entities alone. OpenCTI always
   upserts them; true also allows force-merging ambiguous matches. The description and README now say so.
 
