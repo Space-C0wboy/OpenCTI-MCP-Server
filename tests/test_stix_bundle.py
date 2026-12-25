@@ -32,7 +32,8 @@ class FakeStix2Helper:
 
     def get_stix_bundle_or_object_from_entity_id(self, **kw):
         self.calls["get_stix_bundle_or_object_from_entity_id"] = kw
-        return {"type": "bundle"}
+        found = kw["entity_id"] != "missing"
+        return {"type": "bundle", "objects": [{"id": kw["entity_id"]}] if found else []}
 
     def export_selected(self, **kw):
         self.calls["export_selected"] = kw
@@ -130,6 +131,19 @@ async def test_stix_export_entity_invokes_helper(monkeypatch):
         "entity_id": "m1",
         "mode": "simple",
     }
+
+
+@pytest.mark.asyncio
+async def test_stix_export_entity_refuses_an_empty_bundle(monkeypatch):
+    fake_client = _fake_client()
+    monkeypatch.setattr(stix_bundle, "get_client", lambda: fake_client)
+
+    mcp = FastMCP(name="t")
+    stix_bundle.register(mcp, read_only=True)
+
+    fn = await _fn(mcp, "stix_export_entity")
+    with pytest.raises(ValueError, match="no malware found with id missing"):
+        fn(entity_type="malware", entity_id="missing")
 
 
 @pytest.mark.asyncio

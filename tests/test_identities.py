@@ -30,6 +30,9 @@ class FakeStixDomainObjectHelper:
     def __init__(self):
         self.calls = {}
 
+    def read(self, **kw):
+        return {"entity_type": "Organization"}
+
     def update_field(self, **kw):
         self.calls["update_field"] = kw
         return {"id": kw.get("id")}
@@ -125,6 +128,21 @@ async def test_create_individual_maps_type(monkeypatch):
 
     call = helper.calls["create"]
     assert call["type"] == "Individual"
+
+
+@pytest.mark.asyncio
+async def test_create_unknown_identity_class_is_refused(monkeypatch):
+    helper = FakeIdentityHelper()
+    fake_client = type("C", (), {"identity": helper})()
+    monkeypatch.setattr("opencti_mcp.tools.identities.get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    identities.register(mcp, read_only=False)
+
+    fn = await _fn(mcp, "identities_create")
+    with pytest.raises(ValueError, match="organization, individual, system, sector"):
+        fn(name="Energy", identity_class="class")
+
+    assert "create" not in helper.calls
 
 
 @pytest.mark.asyncio

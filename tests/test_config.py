@@ -79,6 +79,19 @@ def test_switch_values(tmp_path, monkeypatch, value, expected):
     assert (cfg.read_only, cfg.ssl_verify) == (expected, expected)
 
 
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("OPENCTI_TIMEOUT", "30s"), ("OPENCTI_TIMEOUT", "0"), ("LOG_LEVEL", "verbose")]
+    + [("MCP_HTTP_PORT", "http"), ("MCP_HTTP_PORT", "70000")],
+)
+def test_bad_number_or_log_level_is_refused(tmp_path, monkeypatch, name, value):
+    monkeypatch.setenv("OPENCTI_URL", "https://x/")
+    monkeypatch.setenv("OPENCTI_TOKEN", "t")
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ConfigError, match=name):
+        config.get_config(env_path=tmp_path / ".env")
+
+
 def test_missing_required_raises(tmp_path, monkeypatch):
     env = tmp_path / ".env"
     env.write_text('"OPENCTI_URL": "https://x/"\n')  # no token

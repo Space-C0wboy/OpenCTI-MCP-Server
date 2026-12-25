@@ -34,7 +34,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server that exposes 
 | Identities | 2 | 2 | `identities_list`, `identities_get`, `identities_create` (organizations/individuals/systems/sectors), `identities_delete` |
 | Labels & markings | 4 | 3 | `labels_list`, `labels_create`, `markings_list`, `markings_get` |
 
-Every domain also has an `_update` and `_delete` tool once writes are enabled (markings are read-only; identities has `_create`/`_delete` but no `_update`). In addition, `graphql_query` runs a raw GraphQL query/mutation against the OpenCTI API for anything not covered by a typed tool above — reads always work, mutations are rejected unless `OPENCTI_READ_ONLY=false`. See [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md) for the full tool-to-`pycti`-call mapping.
+Every domain also has an `_update` and `_delete` tool once writes are enabled (markings are read-only; identities has `_create`/`_delete` but no `_update`). A domain `_update` or `_delete` refuses an id of another type, so `threat_actors_*` changes only threat actor groups and `cases_*` only incident response cases. In addition, `graphql_query` runs a raw GraphQL query/mutation against the OpenCTI API for anything not covered by a typed tool above — reads always work, mutations are rejected unless `OPENCTI_READ_ONLY=false`. See [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md) for the full tool-to-`pycti`-call mapping.
 
 Every `*_list` tool also accepts `order_by` (a field name, e.g. `"created_at"`) and `descending` (default `true`), so `order_by="created_at"` gives most-recent-first without any extra filtering.
 
@@ -53,7 +53,7 @@ Every `*_list` tool also accepts `order_by` (a field name, e.g. `"created_at"`) 
 - `groups_list` / `groups_get(id)` — list/get OpenCTI groups.
 - `files_for_entity(entity_id)` — list files/attachments on an entity.
 - `stix_export_entity(entity_type, entity_id, mode?)` / `stix_export_list(entity_type, first=25, mode?)` — export a single entity, or up to `first` entities of a type (max 500), as a STIX 2 bundle; large exports are capped by `first`, and if the bundle is still too large a small note (`_note`, `entity_type`, `first`, `object_count`) is returned instead.
-- `stix_import_bundle(bundle_json, update?)` — **write, requires `OPENCTI_READ_ONLY=false`** — bulk create/update entities and relationships from a STIX bundle. A bundle in which any object carries an `opencti_operation` (delete, merge, share, send email and so on) is refused whole. The import succeeded only if `complete` is true; otherwise `rejected` names the failed objects with the reason, and `unknown` those whose outcome `pycti` does not report.
+- `stix_import_bundle(bundle_json, update?)` — **write, requires `OPENCTI_READ_ONLY=false`** — bulk create/update entities and relationships from a STIX bundle. A bundle in which any object carries an `opencti_operation` (delete, merge, share, send email and so on) is refused whole. Existing entities are always upserted, even with `update` false; `true` also allows force-merging existing entities when one object matches several. The import succeeded only if `complete` is true; otherwise `rejected` names the failed objects with the reason, and `unknown` those whose outcome `pycti` does not report.
 - `entity_ask_enrichment(entity_id, connector_id)` — **write, requires `OPENCTI_READ_ONLY=false`** — trigger a connector to enrich an entity.
 
 Two related capabilities are intentionally not exposed as typed tools and remain available via `graphql_query`: OpenCTI status templates, and connector start/stop/reset (`pycti` exposes no dedicated method for either).
@@ -117,11 +117,11 @@ Configuration is read from environment variables, or from a `.env` file in the w
 | `OPENCTI_URL` | Yes | — | Base URL of your OpenCTI instance |
 | `OPENCTI_TOKEN` | Yes | — | OpenCTI API token |
 | `OPENCTI_READ_ONLY` | No | `true` | When `true`, hides all write tools and blocks mutations. Accepts `1/true/yes/on` or `0/false/no/off`; anything else stops the server |
-| `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds |
+| `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds, a whole number from 1 to 86400 |
 | `OPENCTI_SSL_VERIFY` | No | `true` | Verify TLS certificates. Same accepted values |
-| `LOG_LEVEL` | No | `INFO` | Logging verbosity |
+| `LOG_LEVEL` | No | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `MCP_HTTP_HOST` | No | `127.0.0.1` | Bind host when using `--transport http` |
-| `MCP_HTTP_PORT` | No | `8765` | Bind port when using `--transport http` |
+| `MCP_HTTP_PORT` | No | `8765` | Bind port when using `--transport http`, 0 to 65535 |
 
 ### Run
 
@@ -178,7 +178,7 @@ If you installed it (`uv tool install opencti-mcp` / `pip install opencti-mcp`),
 ### Claude Code
 
 ```bash
-claude mcp add opencti -- uvx --from opencti-mcp opencti-mcp
+claude mcp add opencti -e OPENCTI_URL=https://your-opencti-instance.example.com/ -e OPENCTI_TOKEN=your-api-token -- uvx --from opencti-mcp opencti-mcp
 ```
 
 ## Example prompts

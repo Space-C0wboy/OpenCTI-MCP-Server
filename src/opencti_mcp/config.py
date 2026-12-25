@@ -60,6 +60,27 @@ def _as_bool(source: dict[str, str], key: str, default: bool) -> bool:
     return value in _TRUTHY
 
 
+def _as_int(source: dict[str, str], key: str, default: int, low: int, high: int) -> int:
+    value = (_get(source, key) or "").strip()
+    if not value:
+        return default
+    try:
+        number = int(value)
+    except ValueError:
+        number = None
+    if number is None or not low <= number <= high:
+        raise ConfigError(f"{key} must be a whole number from {low} to {high}")
+    return number
+
+
+def _log_level(source: dict[str, str]) -> str:
+    level = (_get(source, "LOG_LEVEL") or "").strip().upper() or "INFO"
+    # pycti passes the name to logging, which rejects an unknown one on every tool call.
+    if not isinstance(logging.getLevelName(level), int):
+        raise ConfigError("LOG_LEVEL must be one of DEBUG, INFO, WARNING, ERROR or CRITICAL")
+    return level
+
+
 def get_config(env_path: Path | None = None) -> Config:
     global _cache
     if _cache is not None:
@@ -87,11 +108,11 @@ def get_config(env_path: Path | None = None) -> Config:
         url=url.rstrip("/"),  # some pycti versions append "/graphql" as is
         token=token,
         read_only=_as_bool(source, "OPENCTI_READ_ONLY", True),
-        timeout=int(_get(source, "OPENCTI_TIMEOUT") or 30),
+        timeout=_as_int(source, "OPENCTI_TIMEOUT", 30, 1, 86400),
         ssl_verify=_as_bool(source, "OPENCTI_SSL_VERIFY", True),
-        log_level=(_get(source, "LOG_LEVEL") or "INFO").upper(),
+        log_level=_log_level(source),
         http_host=_get(source, "MCP_HTTP_HOST") or "127.0.0.1",
-        http_port=int(_get(source, "MCP_HTTP_PORT") or 8765),
+        http_port=_as_int(source, "MCP_HTTP_PORT", 8765, 0, 65535),
     )
     return _cache
 

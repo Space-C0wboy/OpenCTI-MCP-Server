@@ -114,9 +114,16 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             str, Field(description="'simple' or 'full' (full includes related files)")
         ] = "simple",
     ) -> Any:
-        return get_client().stix2.get_stix_bundle_or_object_from_entity_id(
+        bundle = get_client().stix2.get_stix_bundle_or_object_from_entity_id(
             entity_type=entity_type, entity_id=entity_id, mode=mode
         )
+        # pycti only logs a miss or an unknown type, and returns an empty bundle
+        if not bundle.get("objects"):
+            raise ValueError(
+                f"Nothing to export: no {entity_type} found with id {entity_id}. Check the id and "
+                "the entity type, which is case-sensitive (e.g. 'Malware', not 'malware')."
+            )
+        return bundle
 
     @mcp.tool(
         name="stix_export_list",
@@ -175,7 +182,13 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     def _stix_import_bundle(
         bundle_json: Annotated[str, Field(description="A STIX bundle as a JSON string")],
         update: Annotated[
-            bool, Field(description="Update existing entities if they already exist")
+            bool,
+            Field(
+                description=(
+                    "Does not protect existing entities: OpenCTI always upserts them, even when false. "
+                    "True also allows force-merging existing entities when one object matches several."
+                )
+            ),
         ] = False,
     ) -> Any:
         with _IMPORT_LOCK:
