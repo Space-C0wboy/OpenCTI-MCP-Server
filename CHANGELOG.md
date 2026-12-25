@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format is based on
   groups only and `cases_*` incident response cases only.
 
 ### Fixed
+- A bad `OPENCTI_TIMEOUT` or `MCP_HTTP_PORT`, such as `30s`, ended in a traceback, and an unknown `LOG_LEVEL`, such as
+  `verbose`, started a server whose every tool call failed. Each now stops the server at start with a configuration
+  error, as does a timeout outside 1 to 86400 or a port outside 0 to 65535.
 - `stix_export_entity` returned an empty bundle, as if it had succeeded, for an id that does not exist or a wrong entity
   type, such as `malware` for `Malware`. It is now an error.
 - `identities_create` turned an unknown `identity_class`, such as `person` or `class`, into an Organization and reported
