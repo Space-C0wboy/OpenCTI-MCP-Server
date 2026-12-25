@@ -120,7 +120,7 @@ def register_reads(
             str | None,
             Field(
                 description=(
-                    "Field to sort by, e.g. 'created_at' or 'modified'. "
+                    "Field to sort by, e.g. 'created_at' or 'updated_at'. "
                     "Use 'created_at' for most-recent-first."
                 )
             ),

@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format is based on
   groups only and `cases_*` incident response cases only.
 
 ### Fixed
+- The `order_by` help on the `*_list` tools suggested `modified`, which OpenCTI refuses for observables and groups. It
+  now suggests `updated_at`.
 - `markings_list` ignored `search` and returned unrelated markings as if they matched. It now returns only markings whose
   `definition` contains the text, so `TLP:AMBER` also matches `TLP:AMBER+STRICT`.
 - With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as
