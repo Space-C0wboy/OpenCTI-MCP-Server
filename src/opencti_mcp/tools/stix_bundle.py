@@ -114,9 +114,16 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             str, Field(description="'simple' or 'full' (full includes related files)")
         ] = "simple",
     ) -> Any:
-        return get_client().stix2.get_stix_bundle_or_object_from_entity_id(
+        bundle = get_client().stix2.get_stix_bundle_or_object_from_entity_id(
             entity_type=entity_type, entity_id=entity_id, mode=mode
         )
+        # pycti only logs a miss or an unknown type, and returns an empty bundle
+        if not bundle.get("objects"):
+            raise ValueError(
+                f"Nothing to export: no {entity_type} found with id {entity_id}. Check the id and "
+                "the entity type, which is case-sensitive (e.g. 'Malware', not 'malware')."
+            )
+        return bundle
 
     @mcp.tool(
         name="stix_export_list",
