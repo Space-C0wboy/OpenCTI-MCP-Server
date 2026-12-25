@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format is based on
   groups only and `cases_*` incident response cases only.
 
 ### Fixed
+- `markings_list` ignored `search` and returned unrelated markings as if they matched. It now returns only markings whose
+  `definition` contains the text, so `TLP:AMBER` also matches `TLP:AMBER+STRICT`.
 - With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as
   unreachable. The server no longer adds a slash to the end of `OPENCTI_URL`.
 - `observables_by_value` never found a file by its hash, so a known hash looked unknown. It now also matches MD5, SHA-1,

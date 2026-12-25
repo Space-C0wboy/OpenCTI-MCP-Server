@@ -100,10 +100,16 @@ def guard_size(entity, limit=_SIZE_LIMIT):
     return slim
 
 
-def register_reads(mcp: FastMCP, *, name: str, label: str, helper: HelperGetter) -> None:
+def register_reads(
+    mcp: FastMCP, *, name: str, label: str, helper: HelperGetter, search_key: str | None = None
+) -> None:
+    description = f"List or search {label} entities in OpenCTI."
+    if search_key:
+        description += f" `search` matches any part of the `{search_key}` field."
+
     @mcp.tool(
         name=f"{name}_list",
-        description=f"List or search {label} entities in OpenCTI.",
+        description=description,
         annotations=READ,
     )
     def _list(
@@ -127,9 +133,14 @@ def register_reads(mcp: FastMCP, *, name: str, label: str, helper: HelperGetter)
         ] = True,
     ) -> Any:
         order_mode = ("desc" if descending else "asc") if order_by else None
+        query = {"search": search}
+        # for helpers whose pycti list() never reads `search`
+        if search and search_key:
+            match = {"key": search_key, "values": [search], "operator": "contains"}
+            query = {"filters": {"mode": "and", "filters": [match], "filterGroups": []}}
         return slim_result(
             helper(get_client()).list(
-                search=search,
+                **query,
                 first=first,
                 after=after,
                 orderBy=order_by,

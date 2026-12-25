@@ -71,8 +71,9 @@ simply won't appear in results.
 
 **In this MCP:** pass `marking_ids=[<marking id>]` on create tools (e.g.
 `indicators_create`, `observables_create`, `reports_create`) to attach markings to a new
-object. Find marking definition ids with `markings_list` (filter/scan for the one you
-want, e.g. `TLP:AMBER`) or look one up by id with `markings_get`. There is no
+object. Find marking definition ids with `markings_list` (`search` matches part of the
+`definition`; check it on each result, since `TLP:AMBER` also matches `TLP:AMBER+STRICT`)
+or look one up by id with `markings_get`. There is no
 `markings_create` tool in this MCP — marking definitions are platform-level objects
 managed in OpenCTI itself, not created through this server. Labels are a separate,
 unrelated tagging concept (`labels_list`, `labels_create`, and `label_ids` on create

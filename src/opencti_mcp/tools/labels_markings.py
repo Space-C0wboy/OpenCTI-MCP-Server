@@ -16,7 +16,13 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     register_reads(mcp, name="labels", label="label", helper=_LABEL_HELPER)
     register_update(mcp, name="labels", label="label", read_only=read_only, editor=_LABEL_HELPER)
     register_delete(mcp, name="labels", label="label", read_only=read_only, deleter=_LABEL_HELPER)
-    register_reads(mcp, name="markings", label="marking definition", helper=_MARK_HELPER)
+    register_reads(
+        mcp,
+        name="markings",
+        label="marking definition",
+        helper=_MARK_HELPER,
+        search_key="definition",
+    )
     if read_only:
         return
 

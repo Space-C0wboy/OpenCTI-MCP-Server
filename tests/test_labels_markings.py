@@ -10,6 +10,7 @@ class F:
         self.calls = {}
 
     def list(self, **kw):
+        self.calls["list"] = kw
         return [{"id": "1"}]
 
     def read(self, **kw):
@@ -70,3 +71,25 @@ async def test_labels_update_and_delete_route_to_label_helper(fake_client):
     assert fake_client.label.calls["delete"] == {"id": "lbl-1"}
     assert result == {"deleted": "lbl-1"}
     assert "delete" not in fake_client.marking_definition.calls
+
+
+@pytest.mark.asyncio
+async def test_markings_search_filters_on_definition(fake_client):
+    mcp = FastMCP(name="t")
+    labels_markings.register(mcp, read_only=True)
+    tools = {t.name: t for t in await mcp.list_tools()}
+
+    # pycti's marking_definition.list never reads `search`
+    tools["markings_list"].fn(search="TLP:RED")
+    assert fake_client.marking_definition.calls["list"]["filters"] == {
+        "mode": "and",
+        "filters": [{"key": "definition", "values": ["TLP:RED"], "operator": "contains"}],
+        "filterGroups": [],
+    }
+
+    tools["markings_list"].fn()
+    assert "filters" not in fake_client.marking_definition.calls["list"]
+
+    tools["labels_list"].fn(search="apt")
+    assert fake_client.label.calls["list"]["search"] == "apt"
+    assert "filters" not in fake_client.label.calls["list"]
