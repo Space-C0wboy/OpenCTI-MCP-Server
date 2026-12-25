@@ -175,7 +175,13 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
     def _stix_import_bundle(
         bundle_json: Annotated[str, Field(description="A STIX bundle as a JSON string")],
         update: Annotated[
-            bool, Field(description="Update existing entities if they already exist")
+            bool,
+            Field(
+                description=(
+                    "Does not protect existing entities: OpenCTI always upserts them, even when false. "
+                    "True also allows force-merging existing entities when one object matches several."
+                )
+            ),
         ] = False,
     ) -> Any:
         with _IMPORT_LOCK:

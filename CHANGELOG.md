@@ -38,6 +38,8 @@ All notable changes to this project are documented here. The format is based on
   threads, so other calls carry on. Bundle imports still run one at a time.
 - The README command for pinning `pycti` named no opencti-mcp version, so for many pins `uvx` silently installed 0.1.1,
   without the security fixes, until the releases before 0.2.1 were yanked from PyPI. It now asks for `opencti-mcp>=0.2.1`.
+- The `update` parameter of `stix_import_bundle` suggested that false left existing entities alone. OpenCTI always
+  upserts them; true also allows force-merging ambiguous matches. The description and README now say so.
 
 ## [0.2.2] - 2026-12-24
 
