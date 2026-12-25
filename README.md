@@ -178,7 +178,7 @@ If you installed it (`uv tool install opencti-mcp` / `pip install opencti-mcp`),
 ### Claude Code
 
 ```bash
-claude mcp add opencti -- uvx --from opencti-mcp opencti-mcp
+claude mcp add opencti -e OPENCTI_URL=https://your-opencti-instance.example.com/ -e OPENCTI_TOKEN=your-api-token -- uvx --from opencti-mcp opencti-mcp
 ```
 
 ## Example prompts

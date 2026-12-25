@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format is based on
   groups only and `cases_*` incident response cases only.
 
 ### Fixed
+- The README's `claude mcp add` command passed no `OPENCTI_URL` or `OPENCTI_TOKEN`, so the server it added could not start.
 - A bad `OPENCTI_TIMEOUT` or `MCP_HTTP_PORT`, such as `30s`, ended in a traceback, and an unknown `LOG_LEVEL`, such as
   `verbose`, started a server whose every tool call failed. Each now stops the server at start with a configuration
   error, as does a timeout outside 1 to 86400 or a port outside 0 to 65535.
