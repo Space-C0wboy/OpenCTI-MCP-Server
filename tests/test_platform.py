@@ -117,7 +117,7 @@ async def test_connectors_get_invokes_connector_read(monkeypatch):
     platform.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "connectors_get")
-    await fn(connector_id="c1")
+    fn(connector_id="c1")
 
     assert fake_client.connector.calls["read"] == {"connector_id": "c1"}
 
@@ -132,7 +132,7 @@ async def test_files_for_entity_invokes_list_files(monkeypatch):
     platform.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "files_for_entity")
-    await fn(entity_id="e1")
+    fn(entity_id="e1")
 
     assert fake_client.stix_core_object.calls["list_files"] == {"id": "e1"}
 
@@ -147,7 +147,7 @@ async def test_entity_ask_enrichment_invokes_ask_enrichment_and_returns_summary(
     platform.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "entity_ask_enrichment")
-    result = await fn(entity_id="e1", connector_id="c1")
+    result = fn(entity_id="e1", connector_id="c1")
 
     assert fake_client.stix_core_object.calls["ask_enrichment"] == {
         "element_id": "e1",

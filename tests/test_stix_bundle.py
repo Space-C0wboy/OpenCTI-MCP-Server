@@ -32,7 +32,8 @@ class FakeStix2Helper:
 
     def get_stix_bundle_or_object_from_entity_id(self, **kw):
         self.calls["get_stix_bundle_or_object_from_entity_id"] = kw
-        return {"type": "bundle"}
+        found = kw["entity_id"] != "missing"
+        return {"type": "bundle", "objects": [{"id": kw["entity_id"]}] if found else []}
 
     def export_selected(self, **kw):
         self.calls["export_selected"] = kw
@@ -123,13 +124,26 @@ async def test_stix_export_entity_invokes_helper(monkeypatch):
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_entity")
-    await fn(entity_type="Malware", entity_id="m1")
+    fn(entity_type="Malware", entity_id="m1")
 
     assert fake_client.stix2.calls["get_stix_bundle_or_object_from_entity_id"] == {
         "entity_type": "Malware",
         "entity_id": "m1",
         "mode": "simple",
     }
+
+
+@pytest.mark.asyncio
+async def test_stix_export_entity_refuses_an_empty_bundle(monkeypatch):
+    fake_client = _fake_client()
+    monkeypatch.setattr(stix_bundle, "get_client", lambda: fake_client)
+
+    mcp = FastMCP(name="t")
+    stix_bundle.register(mcp, read_only=True)
+
+    fn = await _fn(mcp, "stix_export_entity")
+    with pytest.raises(ValueError, match="no malware found with id missing"):
+        fn(entity_type="malware", entity_id="missing")
 
 
 @pytest.mark.asyncio
@@ -143,7 +157,7 @@ async def test_stix_export_list_invokes_helper(monkeypatch):
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_list")
-    result = await fn(entity_type="Report", first=10, mode="full")
+    result = fn(entity_type="Report", first=10, mode="full")
 
     assert fake_client.stix_core_object.calls["list"] == {
         "types": ["Report"],
@@ -169,7 +183,7 @@ async def test_stix_export_list_simple_mode_passes_with_files_false(monkeypatch)
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_list")
-    await fn(entity_type="Campaign", first=5, mode="simple")
+    fn(entity_type="Campaign", first=5, mode="simple")
 
     assert fake_client.stix_core_object.calls["list"] == {
         "types": ["Campaign"],
@@ -191,7 +205,7 @@ async def test_stix_export_list_returns_note_when_bundle_too_large(monkeypatch):
     stix_bundle.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "stix_export_list")
-    result = await fn(entity_type="Campaign", first=25)
+    result = fn(entity_type="Campaign", first=25)
 
     assert "_note" in result
     assert result["object_count"] == 1
@@ -205,7 +219,7 @@ async def _import(monkeypatch, fake_client, objects, **kw):
     mcp = FastMCP(name="t")
     stix_bundle.register(mcp, read_only=False)
     fn = await _fn(mcp, "stix_import_bundle")
-    return await fn(bundle_json=json.dumps({"type": "bundle", "objects": objects}), **kw)
+    return fn(bundle_json=json.dumps({"type": "bundle", "objects": objects}), **kw)
 
 
 @pytest.mark.asyncio
@@ -226,6 +240,35 @@ async def test_stix_import_bundle_invokes_helper_and_returns_summary(monkeypatch
         "rejected": [],
         "unknown": [],
     }
+
+
+_OPENCTI_EXTENSION = "extension-definition--ea279b3e-5c71-4632-ac08-831c66a786ba"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "carrier",
+    [
+        {"opencti_operation": "delete"},
+        {"extensions": {_OPENCTI_EXTENSION: {"opencti_operation": "delete"}}},
+    ],
+)
+async def test_stix_import_bundle_refuses_operations_before_sending_anything(monkeypatch, carrier):
+    api = OpenCTIApiClient("http://cti.example.com", "s3cret-token", perform_health_check=False)
+    sent = []
+
+    def send(request, **kwargs):
+        sent.append(request.body)
+        response = requests.Response()
+        response.status_code, response._content = 200, b'{"data": {}}'
+        return response
+
+    api.session.send = send
+    good = {"type": "malware", "id": "malware--00000000-0000-4000-8000-000000000000", "name": "x"}
+    bad = {"type": "user", "id": "user--00000000-0000-4000-8000-000000000001", **carrier}
+    with pytest.raises(ValueError, match="Nothing was imported.*user--"):
+        await _import(monkeypatch, api, [good, bad])
+    assert sent == []
 
 
 @pytest.mark.asyncio

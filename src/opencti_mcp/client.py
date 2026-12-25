@@ -4,6 +4,7 @@ import inspect
 import json
 import logging
 import re
+import threading
 from typing import Any
 
 import requests
@@ -12,6 +13,7 @@ from pycti import OpenCTIApiClient
 from .config import get_config
 
 _client: OpenCTIApiClient | None = None
+_client_lock = threading.Lock()  # tools run in worker threads
 
 
 def _without(value: Any, secret: str) -> Any:
@@ -54,26 +56,35 @@ def _hide_token(session: requests.Session, token: str) -> None:
     session.send = send
 
 
+def new_client() -> OpenCTIApiClient:
+    """Build a client without contacting OpenCTI."""
+    cfg = get_config()
+    # pycti 6.1.4 rejects requests_timeout; pycti 7 has it.
+    accepted = inspect.signature(OpenCTIApiClient).parameters
+    timeout = {"requests_timeout": cfg.timeout} if "requests_timeout" in accepted else {}
+    client = OpenCTIApiClient(
+        cfg.url,
+        cfg.token,
+        ssl_verify=cfg.ssl_verify,
+        log_level=cfg.log_level.lower(),
+        perform_health_check=False,  # done in get_client, once the token is hidden
+        **timeout,
+    )
+    _hide_token(client.session, cfg.token)
+    return client
+
+
 def get_client() -> OpenCTIApiClient:
     global _client
-    if _client is None:
-        cfg = get_config()
-        # pycti 6.1.4 rejects requests_timeout; pycti 7 has it.
-        accepted = inspect.signature(OpenCTIApiClient).parameters
-        timeout = {"requests_timeout": cfg.timeout} if "requests_timeout" in accepted else {}
-        client = OpenCTIApiClient(
-            cfg.url,
-            cfg.token,
-            ssl_verify=cfg.ssl_verify,
-            log_level=cfg.log_level.lower(),
-            perform_health_check=False,  # done below, once the token is hidden
-            **timeout,
-        )
-        _hide_token(client.session, cfg.token)
-        if not client.health_check():
-            raise ValueError("OpenCTI API is not reachable. Check OPENCTI_URL and OPENCTI_TOKEN.")
-        _client = client
-    return _client
+    with _client_lock:
+        if _client is None:
+            client = new_client()
+            if not client.health_check():
+                raise ValueError(
+                    "OpenCTI API is not reachable. Check OPENCTI_URL and OPENCTI_TOKEN."
+                )
+            _client = client
+        return _client
 
 
 def reset_client_cache() -> None:

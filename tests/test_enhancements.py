@@ -63,12 +63,13 @@ async def test_relationships_for_entity_registered_read_only(monkeypatch):
     assert "relationships_for_entity" in names
 
     fn = await _fn(mcp, "relationships_for_entity")
-    await fn(entity_id="e1", relationship_type="uses")
+    fn(entity_id="e1", relationship_type="uses", after="c1")
 
     assert helper.calls["list"] == {
         "fromOrToId": "e1",
         "relationship_type": "uses",
         "first": 25,
+        "after": "c1",
         "withPagination": True,
     }
 
@@ -85,15 +86,29 @@ async def test_observables_by_value_registered_read_only(monkeypatch):
     assert "observables_by_value" in names
 
     fn = await _fn(mcp, "observables_by_value")
-    await fn(value="1.2.3.4")
+    fn(value="1.2.3.4", after="c1")
 
     assert helper.calls["list"] == {
         "filters": {
             "mode": "and",
-            "filters": [{"key": "value", "values": ["1.2.3.4"], "operator": "eq"}],
+            "filters": [
+                {
+                    # files have no `value`, so a hash is only found through the hashes.* keys
+                    "key": [
+                        "value",
+                        "hashes.MD5",
+                        "hashes.SHA-1",
+                        "hashes.SHA-256",
+                        "hashes.SHA-512",
+                    ],
+                    "values": ["1.2.3.4"],
+                    "operator": "eq",
+                }
+            ],
             "filterGroups": [],
         },
         "first": 25,
+        "after": "c1",
         "withPagination": True,
     }
 
@@ -110,12 +125,13 @@ async def test_search_all_registered_read_only(monkeypatch):
     assert "search_all" in names
 
     fn = await _fn(mcp, "search_all")
-    await fn(query="emotet", types=["Malware"])
+    fn(query="emotet", types=["Malware"], after="c1")
 
     assert helper.calls["list"] == {
         "search": "emotet",
         "types": ["Malware"],
         "first": 25,
+        "after": "c1",
         "withPagination": True,
     }
 

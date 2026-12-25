@@ -22,12 +22,12 @@ Every `*_list` tool also accepts `order_by`/`descending`, which map to the `orde
 | --- | --- | --- |
 | `observables_list` | `stix_cyber_observable.list` | read |
 | `observables_get` | `stix_cyber_observable.read` | read |
-| `observables_by_value` | `stix_cyber_observable.list` (filtered by `value`) | read |
+| `observables_by_value` | `stix_cyber_observable.list` (filtered by `value` or a file hash) | read |
 | `observables_create` | `stix_cyber_observable.create` | write |
 | `observables_update` | `stix_cyber_observable.update_field` | write |
 | `observables_delete` | `stix_cyber_observable.delete` | write |
 
-Note: `observables_create` accepts `StixFile.*` observable keys and normalizes them to `File.*`; values for keys ending in `.number` (e.g. `Autonomous-System.number`) are coerced to integers; and the optional `additional_hashes` param (a list of `"ALGO:VALUE"` strings, e.g. `"SHA-1:..."`, `"MD5:..."`) attaches extra hashes to a `File` observable alongside the primary hash.
+Note: `observables_create` accepts `StixFile.*` observable keys and normalizes them to `File.*`; values for keys ending in `.number` (e.g. `Autonomous-System.number`) are coerced to integers; and the optional `additional_hashes` param (a list of `"ALGO:VALUE"` strings, e.g. `"SHA-1:..."`, `"MD5:..."`) attaches extra hashes to a `File` observable alongside the primary hash; the key must then be `File.hashes.<ALGO>`.
 
 ## Reports
 

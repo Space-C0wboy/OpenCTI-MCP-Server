@@ -6,6 +6,57 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+- Python 3.11 or later is now required, because the `dnspython` release that fixes two security alerts
+  (GHSA-vvf4-9x63-8xvv and GHSA-45c3-73f7-pv4m) does not support Python 3.10. If you are on 3.10, move to 3.11 or later.
+  Without it, an installer can only pick an older opencti-mcp release.
+
+### Security
+- `stix_import_bundle` obeyed an `opencti_operation` in the bundle, so a hostile bundle could delete, merge or share data
+  or send email with the token's rights. A bundle in which any object carries that field, at top level or in an
+  extension, is now refused before anything is imported.
+- A `.env` in the working directory, such as one in an untrusted clone, could turn on writes or turn off certificate
+  checks for a server whose URL and token come from the environment. In that setup `OPENCTI_READ_ONLY` and
+  `OPENCTI_SSL_VERIFY` in the file are now ignored with a warning: set them in the environment too.
+- A `_delete` or `_update` tool acted on any domain object, so `malware_delete` with a report's id deleted the report.
+  Each tool now reads the object first and refuses another type or an unknown id. `threat_actors_*` covers threat actor
+  groups only and `cases_*` incident response cases only.
+
+### Fixed
+- The README's `claude mcp add` command passed no `OPENCTI_URL` or `OPENCTI_TOKEN`, so the server it added could not start.
+- A bad `OPENCTI_TIMEOUT` or `MCP_HTTP_PORT`, such as `30s`, ended in a traceback, and an unknown `LOG_LEVEL`, such as
+  `verbose`, started a server whose every tool call failed. Each now stops the server at start with a configuration
+  error, as does a timeout outside 1 to 86400 or a port outside 0 to 65535.
+- `stix_export_entity` returned an empty bundle, as if it had succeeded, for an id that does not exist or a wrong entity
+  type, such as `malware` for `Malware`. It is now an error.
+- `identities_create` turned an unknown `identity_class`, such as `person` or `class`, into an Organization and reported
+  success. It is now an error that lists the accepted values: `organization`, `individual`, `system` and `sector`.
+- The `order_by` help on the `*_list` tools suggested `modified`, which OpenCTI refuses for observables and groups. It
+  now suggests `updated_at`.
+- `markings_list` ignored `search` and returned unrelated markings as if they matched. It now returns only markings whose
+  `definition` contains the text, so `TLP:AMBER` also matches `TLP:AMBER+STRICT`.
+- With pycti 7.260309.0.8 to 7.260309.0.10, requests went to `//graphql`, so every tool could report the OpenCTI API as
+  unreachable. The server no longer adds a slash to the end of `OPENCTI_URL`.
+- `observables_by_value` never found a file by its hash, so a known hash looked unknown. It now also matches MD5, SHA-1,
+  SHA-256 and SHA-512 hashes.
+- When a list was cut for size, its `endCursor` pointed past the omitted rows, so paging skipped them, and the note
+  undercounted them. A cut list now has no `endCursor`, reports `hasNextPage` as true, and its note says how to get the
+  rest. `search_all`, `relationships_for_entity` and `observables_by_value` now accept `after`.
+- Relationship lists showed a linked observable, such as an IP address, domain or file, with `name: null` and no value.
+  The `from` and `to` of a relationship now include `observable_value` for observables.
+- `observables_create` dropped the description when `additional_hashes` was given, and ignored the extra hashes when the
+  key was not `File.hashes.<ALGO>`. The description is now kept, and any other key with `additional_hashes` is an error.
+- One slow OpenCTI reply, or a bundle import waiting to retry, froze the server for every client. Tools now run in worker
+  threads, so other calls carry on. Bundle imports still run one at a time.
+- The README command for pinning `pycti` named no opencti-mcp version, so for many pins `uvx` silently installed 0.1.1,
+  without the security fixes, until the releases before 0.2.1 were yanked from PyPI. It now asks for `opencti-mcp>=0.2.1`.
+- The `update` parameter of `stix_import_bundle` suggested that false left existing entities alone. OpenCTI always
+  upserts them; true also allows force-merging ambiguous matches. The description and README now say so.
+
+### Tests
+- Every tool now runs in a test against the installed `pycti`, so a helper or method it lacks fails CI. Wrong argument
+  names are caught only where `pycti` declares its arguments; most of its methods take `**kwargs`.
+
 ## [0.2.2] - 2026-12-24
 
 ### Fixed

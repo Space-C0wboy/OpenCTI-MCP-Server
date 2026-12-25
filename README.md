@@ -1,7 +1,7 @@
 # OpenCTI MCP Server
 
 [![PyPI](https://img.shields.io/pypi/v/opencti-mcp.svg)](https://pypi.org/project/opencti-mcp/)
-[![Python versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
+[![Python versions](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-server-purple.svg)](https://modelcontextprotocol.io)
 [![CI](https://github.com/Space-C0wboy/OpenCTI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/Space-C0wboy/OpenCTI-MCP-Server/actions/workflows/ci.yml)
@@ -34,17 +34,17 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server that exposes 
 | Identities | 2 | 2 | `identities_list`, `identities_get`, `identities_create` (organizations/individuals/systems/sectors), `identities_delete` |
 | Labels & markings | 4 | 3 | `labels_list`, `labels_create`, `markings_list`, `markings_get` |
 
-Every domain also has an `_update` and `_delete` tool once writes are enabled (markings are read-only; identities has `_create`/`_delete` but no `_update`). In addition, `graphql_query` runs a raw GraphQL query/mutation against the OpenCTI API for anything not covered by a typed tool above — reads always work, mutations are rejected unless `OPENCTI_READ_ONLY=false`. See [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md) for the full tool-to-`pycti`-call mapping.
+Every domain also has an `_update` and `_delete` tool once writes are enabled (markings are read-only; identities has `_create`/`_delete` but no `_update`). A domain `_update` or `_delete` refuses an id of another type, so `threat_actors_*` changes only threat actor groups and `cases_*` only incident response cases. In addition, `graphql_query` runs a raw GraphQL query/mutation against the OpenCTI API for anything not covered by a typed tool above — reads always work, mutations are rejected unless `OPENCTI_READ_ONLY=false`. See [`docs/ENDPOINTS.md`](docs/ENDPOINTS.md) for the full tool-to-`pycti`-call mapping.
 
 Every `*_list` tool also accepts `order_by` (a field name, e.g. `"created_at"`) and `descending` (default `true`), so `order_by="created_at"` gives most-recent-first without any extra filtering.
 
-`observables_create` also accepts `StixFile.*` observable keys (normalized to `File.*`), coerces `Autonomous-System.number` values to an integer, and takes an optional `additional_hashes` param (a list of `"ALGO:VALUE"` entries, e.g. `"SHA-1:..."`) to attach extra hashes to a file observable alongside the primary one.
+`observables_create` also accepts `StixFile.*` observable keys (normalized to `File.*`), coerces `Autonomous-System.number` values to an integer, and takes an optional `additional_hashes` param (a list of `"ALGO:VALUE"` entries, e.g. `"SHA-1:..."`) to attach extra hashes to a file observable alongside the primary one; the key must then be `File.hashes.<ALGO>`.
 
 ### Cross-cutting read tools
 
-- `search_all(query, types?, first?)` — full-text search across all STIX object types at once, optionally restricted to specific `types`.
-- `relationships_for_entity(entity_id, relationship_type?, first?)` — lists relationships touching an entity as either source or target, e.g. "what is related to X".
-- `observables_by_value(value, first?)` — exact-value lookup for an observable (IP, domain, URL, hash, etc.) without knowing its id.
+- `search_all(query, types?, first?, after?)` — full-text search across all STIX object types at once, optionally restricted to specific `types`.
+- `relationships_for_entity(entity_id, relationship_type?, first?, after?)` — lists relationships touching an entity as either source or target, e.g. "what is related to X".
+- `observables_by_value(value, first?, after?)` — exact-value lookup for an observable (IP, domain, URL, hash, etc.) without knowing its id.
 
 ### Platform & operations
 
@@ -53,7 +53,7 @@ Every `*_list` tool also accepts `order_by` (a field name, e.g. `"created_at"`) 
 - `groups_list` / `groups_get(id)` — list/get OpenCTI groups.
 - `files_for_entity(entity_id)` — list files/attachments on an entity.
 - `stix_export_entity(entity_type, entity_id, mode?)` / `stix_export_list(entity_type, first=25, mode?)` — export a single entity, or up to `first` entities of a type (max 500), as a STIX 2 bundle; large exports are capped by `first`, and if the bundle is still too large a small note (`_note`, `entity_type`, `first`, `object_count`) is returned instead.
-- `stix_import_bundle(bundle_json, update?)` — **write, requires `OPENCTI_READ_ONLY=false`** — bulk create/update entities and relationships from a STIX bundle. The import succeeded only if `complete` is true; otherwise `rejected` names the failed objects with the reason, and `unknown` those whose outcome `pycti` does not report.
+- `stix_import_bundle(bundle_json, update?)` — **write, requires `OPENCTI_READ_ONLY=false`** — bulk create/update entities and relationships from a STIX bundle. A bundle in which any object carries an `opencti_operation` (delete, merge, share, send email and so on) is refused whole. Existing entities are always upserted, even with `update` false; `true` also allows force-merging existing entities when one object matches several. The import succeeded only if `complete` is true; otherwise `rejected` names the failed objects with the reason, and `unknown` those whose outcome `pycti` does not report.
 - `entity_ask_enrichment(entity_id, connector_id)` — **write, requires `OPENCTI_READ_ONLY=false`** — trigger a connector to enrich an entity.
 
 Two related capabilities are intentionally not exposed as typed tools and remain available via `graphql_query`: OpenCTI status templates, and connector start/stop/reset (`pycti` exposes no dedicated method for either).
@@ -97,31 +97,31 @@ In OpenCTI, open your profile menu → **API access**, then copy your personal a
 
 ### Match `pycti` to your OpenCTI version
 
-`pycti` releases track OpenCTI platform releases one to one, and each version's queries assume that platform's GraphQL schema. Against an older platform, a newer `pycti` fails with errors such as `GRAPHQL_VALIDATION_FAILED: Cannot query field "customFieldValues" on type "Indicator"` or `Cannot query field "x_opencti_score"`, and most `*_list` tools stop working. So pin the one that matches your platform. opencti-mcp 0.2.1 needs `pycti>=6.8.16`, and in practice 7.260309.0.8 to 7.260309.0.10, or 7.260515.0 and later: the other releases conflict with fastmcp 4. With any other pin, `uvx` silently installs an older opencti-mcp without its security fixes; `--from "opencti-mcp>=0.2.1"` makes it stop with an error instead:
+`pycti` releases track OpenCTI platform releases one to one, and each version's queries assume that platform's GraphQL schema. Against an older platform, a newer `pycti` fails with errors such as `GRAPHQL_VALIDATION_FAILED: Cannot query field "customFieldValues" on type "Indicator"` or `Cannot query field "x_opencti_score"`, and most `*_list` tools stop working. So pin the one that matches your platform. opencti-mcp 0.2.1 needs `pycti>=6.8.16`, and in practice 7.260309.0.8 to 7.260309.0.10, or 7.260515.0 and later: the other releases conflict with fastmcp 4. The three 7.260309.0 pins also need an opencti-mcp newer than 0.2.2 (`--from "opencti-mcp>0.2.2"`): up to 0.2.2 the server sends their requests to `//graphql`, so every tool can report the API as unreachable. Any other pin stops `uvx` with `No solution found`. Keep the `>=0.2.1` in the commands below, so that `uvx` can never fall back to an older opencti-mcp without the security fixes (those releases are yanked from PyPI):
 
 1. Find your platform version: **Settings → About** in the web UI, or the GraphQL query `{ about { version } }`.
 2. Launch with that exact `pycti` (if PyPI has no exact match, use the closest version that isn't newer):
 
 ```bash
-uvx --isolated --from opencti-mcp --with pycti==<platform version> opencti-mcp
+uvx --isolated --from "opencti-mcp>=0.2.1" --with pycti==<platform version> opencti-mcp
 ```
 
-In `claude_desktop_config.json`, that is `"args": ["--isolated", "--from", "opencti-mcp", "--with", "pycti==<platform version>", "opencti-mcp"]`. When the platform is upgraded, update the pin to match.
+In `claude_desktop_config.json`, that is `"args": ["--isolated", "--from", "opencti-mcp>=0.2.1", "--with", "pycti==<platform version>", "opencti-mcp"]`. When the platform is upgraded, update the pin to match.
 
 ### Configuration
 
-Configuration is read from environment variables, or from a `.env` file in the working directory (either a standard `KEY=value` dotenv file or a JSON-style fragment). OS environment variables always take precedence over the file.
+Configuration is read from environment variables, or from a `.env` file in the working directory (either a standard `KEY=value` dotenv file or a JSON-style fragment). OS environment variables always take precedence over the file. When both `OPENCTI_URL` and `OPENCTI_TOKEN` are set in the environment, `OPENCTI_READ_ONLY` and `OPENCTI_SSL_VERIFY` are read only from the environment too: in the file they are ignored with a warning, so a `.env` in an untrusted folder cannot turn those protections off.
 
 | Variable | Required | Default | Description |
 | --- | :---: | --- | --- |
 | `OPENCTI_URL` | Yes | — | Base URL of your OpenCTI instance |
 | `OPENCTI_TOKEN` | Yes | — | OpenCTI API token |
 | `OPENCTI_READ_ONLY` | No | `true` | When `true`, hides all write tools and blocks mutations. Accepts `1/true/yes/on` or `0/false/no/off`; anything else stops the server |
-| `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds |
+| `OPENCTI_TIMEOUT` | No | `30` | Request timeout in seconds, a whole number from 1 to 86400 |
 | `OPENCTI_SSL_VERIFY` | No | `true` | Verify TLS certificates. Same accepted values |
-| `LOG_LEVEL` | No | `INFO` | Logging verbosity |
+| `LOG_LEVEL` | No | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
 | `MCP_HTTP_HOST` | No | `127.0.0.1` | Bind host when using `--transport http` |
-| `MCP_HTTP_PORT` | No | `8765` | Bind port when using `--transport http` |
+| `MCP_HTTP_PORT` | No | `8765` | Bind port when using `--transport http`, 0 to 65535 |
 
 ### Run
 
@@ -178,7 +178,7 @@ If you installed it (`uv tool install opencti-mcp` / `pip install opencti-mcp`),
 ### Claude Code
 
 ```bash
-claude mcp add opencti -- uvx --from opencti-mcp opencti-mcp
+claude mcp add opencti -e OPENCTI_URL=https://your-opencti-instance.example.com/ -e OPENCTI_TOKEN=your-api-token -- uvx --from opencti-mcp opencti-mcp
 ```
 
 ## Example prompts

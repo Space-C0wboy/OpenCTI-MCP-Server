@@ -11,6 +11,8 @@ from ._common import READ, WRITE, register_delete, register_reads, register_upda
 _HELPER = lambda c: c.stix_cyber_observable
 _NAME = "observables"
 _LABEL = "observable"
+# Files have no `value`: OpenCTI stores their hashes under these keys. One filter with several keys matches any of them.
+_VALUE_KEYS = ["value", "hashes.MD5", "hashes.SHA-1", "hashes.SHA-256", "hashes.SHA-512"]
 
 
 def register(mcp: FastMCP, *, read_only: bool) -> None:
@@ -20,10 +22,13 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
 
     @mcp.tool(
         name="observables_by_value",
-        description="Look up STIX cyber observables by exact value (e.g. an IP address, domain, URL, or file hash).",
+        description=(
+            "Look up STIX cyber observables by exact value (e.g. an IP address, domain, URL, or "
+            "file hash: MD5, SHA-1, SHA-256 or SHA-512)."
+        ),
         annotations=READ,
     )
-    async def _by_value(
+    def _by_value(
         value: Annotated[
             str,
             Field(
@@ -31,15 +36,17 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             ),
         ],
         first: Annotated[int, Field(description="Max results (1-500)", ge=1, le=500)] = 25,
+        after: Annotated[str | None, Field(description="Pagination cursor")] = None,
     ) -> Any:
         return slim_result(
             get_client().stix_cyber_observable.list(
                 filters={
                     "mode": "and",
-                    "filters": [{"key": "value", "values": [value], "operator": "eq"}],
+                    "filters": [{"key": _VALUE_KEYS, "values": [value], "operator": "eq"}],
                     "filterGroups": [],
                 },
                 first=first,
+                after=after,
                 withPagination=True,
             )
         )
@@ -54,11 +61,12 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             "normalized to 'File.*'. Values for keys ending in '.number' (e.g. "
             "'Autonomous-System.number') are coerced to integers. Use "
             "additional_hashes to attach extra file hashes (e.g. 'SHA-1:...', "
-            "'MD5:...') alongside the primary hash on a file observable."
+            "'MD5:...') alongside the primary hash; observable_key must then be "
+            "'File.hashes.<ALGO>'."
         ),
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         observable_key: Annotated[
             str, Field(description="Observable key, e.g. 'IPv4-Addr.value' or 'Domain-Name.value'")
         ],
@@ -86,8 +94,14 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
                     f"observable_value for {key} must be an integer, got {observable_value!r}"
                 ) from exc
 
+        if additional_hashes and not key.startswith("File.hashes."):
+            raise ValueError(
+                "additional_hashes needs an observable_key of the form 'File.hashes.<ALGO>' "
+                f"(e.g. 'File.hashes.SHA-256', case-sensitive), got {observable_key!r}"
+            )
+
         client = get_client()
-        if additional_hashes and key.startswith("File.hashes."):
+        if additional_hashes:
             algo = key.split(".")[-1]  # e.g. "SHA-256"
             hashes = {algo: observable_value}
             for entry in additional_hashes:
@@ -97,6 +111,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
                 hashes[a.strip()] = v.strip()
             return client.stix_cyber_observable.create(
                 observableData={"type": "File", "hashes": hashes},
+                simple_observable_description=description,
                 objectMarking=marking_ids or None,
                 objectLabel=label_ids or None,
             )

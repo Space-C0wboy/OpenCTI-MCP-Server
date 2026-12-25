@@ -98,6 +98,24 @@ def test_slim_entity_trims_from_and_to_refs():
     }
 
 
+@pytest.mark.parametrize("end", ["from", "to"])
+def test_slim_entity_keeps_the_value_of_an_observable_ref(end):
+    ref = {
+        "id": "o1",
+        "entity_type": "IPv4-Addr",
+        "standard_id": "ipv4-addr--123",
+        "observable_value": "198.51.100.7",
+        "parent_types": ["Stix-Cyber-Observable"],
+    }
+    assert _slim_entity({end: ref})[end] == {
+        "id": "o1",
+        "entity_type": "IPv4-Addr",
+        "name": None,
+        "standard_id": "ipv4-addr--123",
+        "observable_value": "198.51.100.7",
+    }
+
+
 def test_slim_entity_passthrough_for_non_dict():
     assert _slim_entity("not-a-dict") == "not-a-dict"
     assert _slim_entity(None) is None
@@ -160,12 +178,15 @@ def test_slim_result_size_backstop_truncates_oversized_entities(monkeypatch):
     monkeypatch.setattr("opencti_mcp.tools._common._SIZE_LIMIT", 2000)
     result = {
         "entities": [{"id": str(i), "blob": "x" * 500} for i in range(10)],
-        "pagination": {"globalCount": 10},
+        "pagination": {"globalCount": 10, "endCursor": "after-row-9", "hasNextPage": False},
     }
     slimmed = slim_result(result)
-    assert len(slimmed["entities"]) < 10
-    assert "_note" in slimmed
-    assert slimmed["pagination"] == {"globalCount": 10}
+    # halved twice, 10 -> 5 -> 2: the note counts against the original 10
+    assert [e["id"] for e in slimmed["entities"]] == ["0", "1"]
+    assert "(8 more omitted)" in slimmed["_note"]
+    assert "first=2 " in slimmed["_note"]
+    # the original cursor would skip the 8 omitted rows
+    assert slimmed["pagination"] == {"globalCount": 10, "hasNextPage": True}
 
 
 def test_slim_result_small_result_unchanged_no_note():
@@ -223,7 +244,7 @@ async def test_indicators_list_returns_slimmed_entities(monkeypatch):
 
     tools = {t.name: t for t in await mcp.list_tools()}
     fn = tools["indicators_list"].fn
-    result = await fn()
+    result = fn()
 
     entity = result["entities"][0]
     assert "objects" not in entity

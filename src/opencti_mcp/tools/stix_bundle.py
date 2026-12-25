@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import threading
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
@@ -12,6 +13,27 @@ from ._common import _SIZE_LIMIT, READ, WRITE
 
 _MAX_LISTED = 100  # rejected or unknown objects named in one result
 _MAX_REASON = 500  # characters
+# Imports share pycti's object cache and retry header, which are not thread-safe.
+_IMPORT_LOCK = threading.Lock()
+
+
+def _refuse_operations(objects: list[dict]) -> None:
+    """pycti obeys `opencti_operation` (delete, merge, share, send_email, ...) instead of importing."""
+    found = [
+        str(item.get("id"))[:100]
+        for item in objects
+        if any(
+            "opencti_operation" in part
+            for part in (item, *(item.get("extensions") or {}).values())
+            if part is not None
+        )
+    ]
+    if found:
+        raise ValueError(
+            f"Nothing was imported: {len(found)} object(s) carry an `opencti_operation`, which would "
+            "make OpenCTI delete, merge, share or otherwise act on data instead of importing it. "
+            f"First: {', '.join(found[:5])}"
+        )
 
 
 def _import_bundle(stix2: Any, bundle_json: str, update: bool) -> dict[str, Any]:
@@ -22,6 +44,7 @@ def _import_bundle(stix2: Any, bundle_json: str, update: bool) -> dict[str, Any]
     import_item raises the reason, and set_in_cache is given the object's id once OpenCTI has
     returned the stored object.
     """
+    _refuse_operations(json.loads(bundle_json).get("objects", []))
     stix2 = copy.copy(stix2)
     import_item, set_in_cache = stix2.import_item, stix2.set_in_cache
     errors: dict[str, str] = {}
@@ -82,7 +105,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="Export a single entity as a STIX 2 bundle/object.",
         annotations=READ,
     )
-    async def _stix_export_entity(
+    def _stix_export_entity(
         entity_type: Annotated[
             str, Field(description="Entity type, e.g. 'Malware', 'Indicator', 'Report'")
         ],
@@ -91,9 +114,16 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
             str, Field(description="'simple' or 'full' (full includes related files)")
         ] = "simple",
     ) -> Any:
-        return get_client().stix2.get_stix_bundle_or_object_from_entity_id(
+        bundle = get_client().stix2.get_stix_bundle_or_object_from_entity_id(
             entity_type=entity_type, entity_id=entity_id, mode=mode
         )
+        # pycti only logs a miss or an unknown type, and returns an empty bundle
+        if not bundle.get("objects"):
+            raise ValueError(
+                f"Nothing to export: no {entity_type} found with id {entity_id}. Check the id and "
+                "the entity type, which is case-sensitive (e.g. 'Malware', not 'malware')."
+            )
+        return bundle
 
     @mcp.tool(
         name="stix_export_list",
@@ -104,7 +134,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=READ,
     )
-    async def _stix_export_list(
+    def _stix_export_list(
         entity_type: Annotated[
             str, Field(description="Entity type, e.g. 'Malware', 'Indicator', 'Report'")
         ],
@@ -143,15 +173,23 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description=(
             "Import a STIX 2 bundle into OpenCTI. This CREATES/updates data in OpenCTI: "
             "a bulk write that can add or modify many entities and relationships. "
+            "A bundle with an `opencti_operation` on any object is refused whole. "
             "It succeeded only if `complete` is true. Otherwise `rejected` names the objects that "
             "failed, with the reason, and `unknown` those whose outcome pycti does not report."
         ),
         annotations=WRITE,
     )
-    async def _stix_import_bundle(
+    def _stix_import_bundle(
         bundle_json: Annotated[str, Field(description="A STIX bundle as a JSON string")],
         update: Annotated[
-            bool, Field(description="Update existing entities if they already exist")
+            bool,
+            Field(
+                description=(
+                    "Does not protect existing entities: OpenCTI always upserts them, even when false. "
+                    "True also allows force-merging existing entities when one object matches several."
+                )
+            ),
         ] = False,
     ) -> Any:
-        return _import_bundle(get_client().stix2, bundle_json, update)
+        with _IMPORT_LOCK:
+            return _import_bundle(get_client().stix2, bundle_json, update)

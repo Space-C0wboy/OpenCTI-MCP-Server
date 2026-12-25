@@ -52,10 +52,10 @@ async def test_write_factories_skip_when_read_only():
 @pytest.mark.asyncio
 async def test_write_factories_register_when_writable():
     mcp = FastMCP(name="t")
-    _common.register_update(mcp, name="w", label="w", read_only=False)
-    _common.register_delete(mcp, name="w", label="w", read_only=False)
+    _common.register_update(mcp, name="indicators", label="indicator", read_only=False)
+    _common.register_delete(mcp, name="indicators", label="indicator", read_only=False)
     names = await _tool_names(mcp)
-    assert {"w_update", "w_delete"} <= names
+    assert {"indicators_update", "indicators_delete"} <= names
 
 
 class FakePerEntityHelper:
@@ -92,17 +92,26 @@ class FakeGenericHelper:
         self.calls["delete"] = kw
 
 
+class FakeDomainObjectHelper(FakeGenericHelper):
+    def __init__(self, entity_type="Indicator"):
+        super().__init__()
+        self.entity_type = entity_type
+
+    def read(self, **kw):
+        return None if self.entity_type is None else {"entity_type": self.entity_type}
+
+
 @pytest.mark.asyncio
 async def test_register_update_defaults_to_stix_domain_object(monkeypatch):
     per_entity = FakePerEntityHelper()
-    generic = FakeGenericHelper()
+    generic = FakeDomainObjectHelper()
     fake_client = type("C", (), {"indicator": per_entity, "stix_domain_object": generic})()
     monkeypatch.setattr(_common, "get_client", lambda: fake_client)
     mcp = FastMCP(name="t")
-    _common.register_update(mcp, name="w", label="w", read_only=False)
-    fn = ({t.name: t for t in await mcp.list_tools()})["w_update"].fn
+    _common.register_update(mcp, name="indicators", label="indicator", read_only=False)
+    fn = ({t.name: t for t in await mcp.list_tools()})["indicators_update"].fn
 
-    await fn(id="abc", key="description", value="new")
+    fn(id="abc", key="description", value="new")
 
     assert generic.calls["update_field"] == {
         "id": "abc",
@@ -114,14 +123,14 @@ async def test_register_update_defaults_to_stix_domain_object(monkeypatch):
 @pytest.mark.asyncio
 async def test_register_delete_defaults_to_stix_domain_object(monkeypatch):
     per_entity = FakePerEntityHelper()
-    generic = FakeGenericHelper()
+    generic = FakeDomainObjectHelper()
     fake_client = type("C", (), {"indicator": per_entity, "stix_domain_object": generic})()
     monkeypatch.setattr(_common, "get_client", lambda: fake_client)
     mcp = FastMCP(name="t")
-    _common.register_delete(mcp, name="w", label="w", read_only=False)
-    fn = ({t.name: t for t in await mcp.list_tools()})["w_delete"].fn
+    _common.register_delete(mcp, name="indicators", label="indicator", read_only=False)
+    fn = ({t.name: t for t in await mcp.list_tools()})["indicators_delete"].fn
 
-    result = await fn(id="abc")
+    result = fn(id="abc")
 
     assert generic.calls["delete"] == {"id": "abc"}
     assert result == {"deleted": "abc"}
@@ -139,7 +148,7 @@ async def test_register_update_uses_custom_editor(monkeypatch):
     )
     fn = ({t.name: t for t in await mcp.list_tools()})["w_update"].fn
 
-    await fn(id="abc", key="k", value="v")
+    fn(id="abc", key="k", value="v")
 
     assert generic.calls["update_field"] == {"id": "abc", "input": [{"key": "k", "value": "v"}]}
 
@@ -155,6 +164,26 @@ async def test_register_delete_uses_custom_deleter(monkeypatch):
     )
     fn = ({t.name: t for t in await mcp.list_tools()})["w_delete"].fn
 
-    await fn(id="abc")
+    fn(id="abc")
 
     assert generic.calls["delete"] == {"id": "abc"}
+
+
+@pytest.mark.parametrize(
+    "found,message", [("Report", "is a Report, not a malware"), (None, "No malware found")]
+)
+@pytest.mark.parametrize("tool,args", [("delete", {}), ("update", {"key": "k", "value": "v"})])
+@pytest.mark.asyncio
+async def test_domain_writes_refuse_another_type(monkeypatch, found, message, tool, args):
+    generic = FakeDomainObjectHelper(found)
+    fake_client = type("C", (), {"stix_domain_object": generic})()
+    monkeypatch.setattr(_common, "get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    _common.register_update(mcp, name="malware", label="malware", read_only=False)
+    _common.register_delete(mcp, name="malware", label="malware", read_only=False)
+    fn = ({t.name: t for t in await mcp.list_tools()})[f"malware_{tool}"].fn
+
+    with pytest.raises(ValueError, match=message):
+        fn(id="abc", **args)
+
+    assert generic.calls == {}

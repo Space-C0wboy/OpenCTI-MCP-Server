@@ -8,7 +8,7 @@ tool's body maps arguments incorrectly (e.g. `object_ids` never renamed to
 
 Invocation mechanism: `{t.name: t for t in await mcp.list_tools()}` returns a dict of
 name -> fastmcp.tools.tool.FunctionTool. Each FunctionTool exposes the
-original async function as `.fn`, which can be awaited directly with
+original function as `.fn`, which can be called directly with
 keyword arguments (bypassing MCP's JSON-RPC/schema layer entirely). This
 was confirmed against the installed fastmcp==2.14.7.
 
@@ -54,6 +54,9 @@ class FakeStixDomainObjectHelper:
 
     def __init__(self):
         self.calls = {}
+
+    def read(self, **kw):
+        return {"entity_type": "Indicator"}
 
     def update_field(self, **kw):
         self.calls["update_field"] = kw
@@ -142,7 +145,7 @@ async def test_indicators_list_maps_kwargs(monkeypatch):
     indicators.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "indicators_list")
-    await fn(search="x", first=5)
+    fn(search="x", first=5)
 
     assert helper.calls["list"] == {
         "search": "x",
@@ -163,7 +166,7 @@ async def test_indicators_list_default_ordering_is_none(monkeypatch):
     indicators.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "indicators_list")
-    await fn(search="x", first=5)
+    fn(search="x", first=5)
 
     assert helper.calls["list"] == {
         "search": "x",
@@ -184,7 +187,7 @@ async def test_indicators_list_order_by_descending(monkeypatch):
     indicators.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "indicators_list")
-    await fn(order_by="created_at")
+    fn(order_by="created_at")
 
     assert helper.calls["list"]["orderBy"] == "created_at"
     assert helper.calls["list"]["orderMode"] == "desc"
@@ -199,7 +202,7 @@ async def test_indicators_list_order_by_ascending(monkeypatch):
     indicators.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "indicators_list")
-    await fn(order_by="created_at", descending=False)
+    fn(order_by="created_at", descending=False)
 
     assert helper.calls["list"]["orderBy"] == "created_at"
     assert helper.calls["list"]["orderMode"] == "asc"
@@ -214,7 +217,7 @@ async def test_indicators_get_maps_kwargs(monkeypatch):
     indicators.register(mcp, read_only=True)
 
     fn = await _fn(mcp, "indicators_get")
-    await fn(id="abc")
+    fn(id="abc")
 
     assert helper.calls["read"] == {"id": "abc"}
 
@@ -229,7 +232,7 @@ async def test_indicators_delete_maps_kwargs_and_return_shape(monkeypatch):
     indicators.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "indicators_delete")
-    result = await fn(id="abc")
+    result = fn(id="abc")
 
     # Delete must route to the generic stix_domain_object helper, not the
     # per-entity indicator helper (which lacks a delete method in real pycti).
@@ -248,7 +251,7 @@ async def test_indicators_update_routes_to_stix_domain_object(monkeypatch):
     indicators.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "indicators_update")
-    await fn(id="abc", key="confidence", value="80")
+    fn(id="abc", key="confidence", value="80")
 
     assert sdo.calls["update_field"] == {
         "id": "abc",
@@ -266,7 +269,7 @@ async def test_reports_create_maps_object_ids_to_objects(monkeypatch):
     reports.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "reports_create")
-    await fn(name="R", published="2024-01-01T00:00:00Z", object_ids=["a", "b"])
+    fn(name="R", published="2024-01-01T00:00:00Z", object_ids=["a", "b"])
 
     call = helper.calls["create"]
     assert call["objects"] == ["a", "b"]
@@ -287,7 +290,7 @@ async def test_indicators_create_maps_marking_and_label_ids(monkeypatch):
     indicators.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "indicators_create")
-    await fn(
+    fn(
         name="I",
         pattern="[ipv4-addr:value = '1.2.3.4']",
         pattern_type="stix",
@@ -310,7 +313,7 @@ async def test_indicators_create_omitted_lists_forward_none(monkeypatch):
     indicators.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "indicators_create")
-    await fn(
+    fn(
         name="I",
         pattern="[ipv4-addr:value = '1.2.3.4']",
         pattern_type="stix",
@@ -331,7 +334,7 @@ async def test_relationships_create_maps_kwargs(monkeypatch):
     relationships.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "relationships_create")
-    await fn(from_id="a", to_id="b", relationship_type="uses")
+    fn(from_id="a", to_id="b", relationship_type="uses")
 
     call = helper.calls["create"]
     assert call["fromId"] == "a"
@@ -348,14 +351,14 @@ async def test_relationships_update_and_delete_route_to_stix_core_relationship(m
     relationships.register(mcp, read_only=False)
 
     update_fn = await _fn(mcp, "relationships_update")
-    await update_fn(id="rel-1", key="confidence", value="50")
+    update_fn(id="rel-1", key="confidence", value="50")
     assert helper.calls["update_field"] == {
         "id": "rel-1",
         "input": [{"key": "confidence", "value": "50"}],
     }
 
     delete_fn = await _fn(mcp, "relationships_delete")
-    result = await delete_fn(id="rel-1")
+    result = delete_fn(id="rel-1")
     assert helper.calls["delete"] == {"id": "rel-1"}
     assert result == {"deleted": "rel-1"}
 
@@ -369,14 +372,14 @@ async def test_observables_update_and_delete_route_to_stix_cyber_observable(monk
     observables.register(mcp, read_only=False)
 
     update_fn = await _fn(mcp, "observables_update")
-    await update_fn(id="obs-1", key="x_opencti_score", value="90")
+    update_fn(id="obs-1", key="x_opencti_score", value="90")
     assert helper.calls["update_field"] == {
         "id": "obs-1",
         "input": [{"key": "x_opencti_score", "value": "90"}],
     }
 
     delete_fn = await _fn(mcp, "observables_delete")
-    result = await delete_fn(id="obs-1")
+    result = delete_fn(id="obs-1")
     assert helper.calls["delete"] == {"id": "obs-1"}
     assert result == {"deleted": "obs-1"}
 
@@ -390,7 +393,7 @@ async def test_observables_create_maps_kwargs(monkeypatch):
     observables.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "observables_create")
-    await fn(observable_key="IPv4-Addr.value", observable_value="1.2.3.4")
+    fn(observable_key="IPv4-Addr.value", observable_value="1.2.3.4")
 
     call = helper.calls["create"]
     assert call["simple_observable_key"] == "IPv4-Addr.value"
@@ -411,7 +414,7 @@ async def test_observables_create_normalizes_stixfile_key(monkeypatch):
     observables.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "observables_create")
-    await fn(observable_key="StixFile.hashes.SHA-256", observable_value="abc")
+    fn(observable_key="StixFile.hashes.SHA-256", observable_value="abc")
 
     call = helper.calls["create"]
     assert call["simple_observable_key"] == "File.hashes.SHA-256"
@@ -427,7 +430,7 @@ async def test_observables_create_coerces_autonomous_system_number(monkeypatch):
     observables.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "observables_create")
-    await fn(observable_key="Autonomous-System.number", observable_value="215439")
+    fn(observable_key="Autonomous-System.number", observable_value="215439")
 
     call = helper.calls["create"]
     assert call["simple_observable_value"] == 215439
@@ -444,7 +447,7 @@ async def test_observables_create_rejects_non_integer_autonomous_system_number(m
 
     fn = await _fn(mcp, "observables_create")
     with pytest.raises(ValueError):
-        await fn(observable_key="Autonomous-System.number", observable_value="not-a-number")
+        fn(observable_key="Autonomous-System.number", observable_value="not-a-number")
 
 
 @pytest.mark.asyncio
@@ -456,13 +459,15 @@ async def test_observables_create_multi_hash_file_uses_observable_data(monkeypat
     observables.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "observables_create")
-    await fn(
+    fn(
         observable_key="File.hashes.SHA-256",
         observable_value="<sha256>",
+        description="dropper",
         additional_hashes=["SHA-1:aaa", "MD5:bbb"],
     )
 
     call = helper.calls["create"]
+    assert call["simple_observable_description"] == "dropper"
     assert "simple_observable_key" not in call
     assert call["observableData"]["type"] == "File"
     assert call["observableData"]["hashes"] == {
@@ -470,6 +475,21 @@ async def test_observables_create_multi_hash_file_uses_observable_data(monkeypat
         "SHA-1": "aaa",
         "MD5": "bbb",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key", ["File.name", "file.hashes.sha-256", "IPv4-Addr.value"])
+async def test_observables_create_rejects_additional_hashes_with_other_key(monkeypatch, key):
+    helper = FakeObservableHelper()
+    fake_client = type("C", (), {"stix_cyber_observable": helper})()
+    monkeypatch.setattr("opencti_mcp.tools.observables.get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    observables.register(mcp, read_only=False)
+
+    fn = await _fn(mcp, "observables_create")
+    with pytest.raises(ValueError, match="additional_hashes"):
+        fn(observable_key=key, observable_value="x", additional_hashes=["MD5:bbb"])
+    assert "create" not in helper.calls
 
 
 @pytest.mark.asyncio
@@ -482,7 +502,7 @@ async def test_observables_create_rejects_malformed_additional_hash_entry(monkey
 
     fn = await _fn(mcp, "observables_create")
     with pytest.raises(ValueError):
-        await fn(
+        fn(
             observable_key="File.hashes.SHA-256",
             observable_value="<sha256>",
             additional_hashes=["not-a-valid-entry"],

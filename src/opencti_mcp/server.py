@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
+import os
 import sys
 
 import fastmcp
 from fastmcp import FastMCP
 
+from .client import new_client
 from .config import get_config
 from .errors import ConfigError
 from .tools import register_all
@@ -40,6 +43,12 @@ def main(argv: list[str] | None = None) -> None:
     except ConfigError as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)
         raise SystemExit(2) from None
+
+    if os.getenv("HTTPS_CA_CERTIFICATES"):
+        # With this set, the first pycti client in a process installs signal handlers, which only the
+        # main thread may do; tools run in worker threads. A bad value is reported by each tool call.
+        with contextlib.suppress(Exception):
+            new_client()
 
     cfg = get_config()
     if args.transport == "http":

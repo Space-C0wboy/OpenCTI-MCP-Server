@@ -38,6 +38,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    # The `pypi` environment has a required reviewer, so a release waits for approval before it publishes.
+    environment: pypi
     permissions:
       id-token: write # REQUIRED for PyPI Trusted Publishing (OIDC)
     steps:

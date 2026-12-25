@@ -31,7 +31,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="Create an identity (organization, individual, system, or sector).",
         annotations=WRITE,
     )
-    async def _create(
+    def _create(
         name: Annotated[str, Field(description="Identity name")],
         identity_class: Annotated[
             str, Field(description="Identity type: organization | individual | system | sector")
@@ -43,7 +43,11 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ] = [],
         label_ids: Annotated[list[str], Field(description="Label ids to attach")] = [],
     ) -> Any:
-        mapped_type = _IDENTITY_TYPES.get(identity_class.lower(), "Organization")
+        mapped_type = _IDENTITY_TYPES.get(identity_class.lower())
+        if mapped_type is None:
+            raise ValueError(
+                f"Unknown identity_class {identity_class!r}; use one of: {', '.join(_IDENTITY_TYPES)}"
+            )
         return get_client().identity.create(
             type=mapped_type,
             name=name,

@@ -30,6 +30,9 @@ class FakeStixDomainObjectHelper:
     def __init__(self):
         self.calls = {}
 
+    def read(self, **kw):
+        return {"entity_type": "Organization"}
+
     def update_field(self, **kw):
         self.calls["update_field"] = kw
         return {"id": kw.get("id")}
@@ -82,7 +85,7 @@ async def test_identities_delete_routes_to_stix_domain_object(monkeypatch):
     identities.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "identities_delete")
-    result = await fn(id="idn-1")
+    result = fn(id="idn-1")
 
     assert sdo.calls["delete"] == {"id": "idn-1"}
     assert result == {"deleted": "idn-1"}
@@ -98,7 +101,7 @@ async def test_create_organization_maps_kwargs(monkeypatch):
     identities.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "identities_create")
-    await fn(
+    fn(
         name="Acme",
         identity_class="organization",
         marking_ids=["m1"],
@@ -121,10 +124,25 @@ async def test_create_individual_maps_type(monkeypatch):
     identities.register(mcp, read_only=False)
 
     fn = await _fn(mcp, "identities_create")
-    await fn(name="Jane Doe", identity_class="individual")
+    fn(name="Jane Doe", identity_class="individual")
 
     call = helper.calls["create"]
     assert call["type"] == "Individual"
+
+
+@pytest.mark.asyncio
+async def test_create_unknown_identity_class_is_refused(monkeypatch):
+    helper = FakeIdentityHelper()
+    fake_client = type("C", (), {"identity": helper})()
+    monkeypatch.setattr("opencti_mcp.tools.identities.get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    identities.register(mcp, read_only=False)
+
+    fn = await _fn(mcp, "identities_create")
+    with pytest.raises(ValueError, match="organization, individual, system, sector"):
+        fn(name="Energy", identity_class="class")
+
+    assert "create" not in helper.calls
 
 
 @pytest.mark.asyncio

@@ -55,7 +55,7 @@ def _redact(value: Any, secret: bool = False) -> Any:
 
 
 def _make_query_callable(*, read_only: bool) -> Callable:
-    async def _graphql_query(
+    def _graphql_query(
         query: str,
         variables: dict[str, Any] | None = None,
     ) -> Any:
@@ -86,10 +86,10 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=READ if read_only else WRITE,
     )
-    async def graphql_query(
+    def graphql_query(
         query: Annotated[str, Field(description="A GraphQL query document")],
         variables: Annotated[
             dict[str, Any] | None, Field(description="Optional variables object")
         ] = None,
     ) -> Any:
-        return await impl(query, variables)
+        return impl(query, variables)

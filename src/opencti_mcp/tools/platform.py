@@ -18,7 +18,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="List connectors registered in OpenCTI.",
         annotations=READ,
     )
-    async def _connectors_list() -> Any:
+    def _connectors_list() -> Any:
         return slim_result(get_client().connector.list())
 
     @mcp.tool(
@@ -29,7 +29,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=READ,
     )
-    async def _connectors_get(
+    def _connectors_get(
         connector_id: Annotated[str, Field(description="Connector id")],
     ) -> Any:
         return guard_size(get_client().connector.read(connector_id=connector_id))
@@ -39,7 +39,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         description="List files/attachments on an entity.",
         annotations=READ,
     )
-    async def _files_for_entity(
+    def _files_for_entity(
         entity_id: Annotated[str, Field(description="Entity id")],
     ) -> Any:
         return slim_result(get_client().stix_core_object.list_files(id=entity_id))
@@ -55,7 +55,7 @@ def register(mcp: FastMCP, *, read_only: bool) -> None:
         ),
         annotations=WRITE,
     )
-    async def _entity_ask_enrichment(
+    def _entity_ask_enrichment(
         entity_id: Annotated[str, Field(description="Entity id to enrich")],
         connector_id: Annotated[str, Field(description="Connector id to run the enrichment")],
     ) -> Any:
