@@ -131,6 +131,21 @@ async def test_create_individual_maps_type(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_create_unknown_identity_class_is_refused(monkeypatch):
+    helper = FakeIdentityHelper()
+    fake_client = type("C", (), {"identity": helper})()
+    monkeypatch.setattr("opencti_mcp.tools.identities.get_client", lambda: fake_client)
+    mcp = FastMCP(name="t")
+    identities.register(mcp, read_only=False)
+
+    fn = await _fn(mcp, "identities_create")
+    with pytest.raises(ValueError, match="organization, individual, system, sector"):
+        fn(name="Energy", identity_class="class")
+
+    assert "create" not in helper.calls
+
+
+@pytest.mark.asyncio
 async def test_register_all_read_only_has_identities_list_but_not_create(monkeypatch):
     class F:
         def list(self, **kw):

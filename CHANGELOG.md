@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format is based on
   groups only and `cases_*` incident response cases only.
 
 ### Fixed
+- `identities_create` turned an unknown `identity_class`, such as `person` or `class`, into an Organization and reported
+  success. It is now an error that lists the accepted values: `organization`, `individual`, `system` and `sector`.
 - The `order_by` help on the `*_list` tools suggested `modified`, which OpenCTI refuses for observables and groups. It
   now suggests `updated_at`.
 - `markings_list` ignored `search` and returned unrelated markings as if they matched. It now returns only markings whose
